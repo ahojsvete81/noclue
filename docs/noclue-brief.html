@@ -1,0 +1,686 @@
+<meta charset="utf-8">
+<title>NoCLUE Architecture Brief</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column with a left label rail on wide screens; the 6-step track is the hero and the only interactive element. */
+:root {
+  --bg: #f3f5f3;
+  --surface: #ffffff;
+  --ink: #18201b;
+  --muted: #5b675f;
+  --line: #d8ded9;
+  --accent: #1f5e4a;
+  --user: #a8620f;
+  --user-soft: #f8ead6;
+  --agent: #2f5fa8;
+  --agent-soft: #e2eaf7;
+  --det: #3f6b45;
+  --det-soft: #e1eee2;
+  --code-bg: #eef1ee;
+  --warn: #9a3b1c;
+  --font-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111613; --surface: #19201b; --ink: #e4ebe6; --muted: #9aa89f; --line: #2c3630;
+    --accent: #7cc4a6; --user: #e6a456; --user-soft: #3a2b17; --agent: #86aef0; --agent-soft: #1d2a40;
+    --det: #8fc596; --det-soft: #1d3020; --code-bg: #151b17; --warn: #f0906b; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --surface: #19201b; --ink: #e4ebe6; --muted: #9aa89f; --line: #2c3630;
+  --accent: #7cc4a6; --user: #e6a456; --user-soft: #3a2b17; --agent: #86aef0; --agent-soft: #1d2a40;
+  --det: #8fc596; --det-soft: #1d3020; --code-bg: #151b17; --warn: #f0906b; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Header */
+header.hero { padding-block: 56px 32px; display: grid; gap: 20px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.hero h1 { font-size: clamp(44px, 8vw, 88px); font-weight: 800; font-stretch: 112%; letter-spacing: -0.02em; }
+.hero h1 .clue { color: var(--accent); }
+.hero .thesis { font-size: clamp(18px, 2.2vw, 22px); max-width: 44ch; color: var(--ink); }
+.hero .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 14px; }
+.hero-text { display: grid; gap: 20px; min-width: 0; }
+.mascot { margin: 0; display: grid; justify-items: center; gap: 6px; }
+.mascot a { display: block; border-radius: 12px; }
+.mascot img { display: block; width: clamp(220px, 30vw, 340px); height: auto; aspect-ratio: 1; }
+.mascot figcaption { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: center; }
+@media (min-width: 821px) { header.hero { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 32px; } }
+@media (max-width: 820px) { .mascot { order: -1; } .mascot img { width: min(260px, 70vw); } }
+.formula { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 14px; }
+.formula .term { padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+.formula .op { color: var(--muted); }
+
+/* Sections */
+section { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; padding-block: 40px; border-top: 1px solid var(--line); }
+section > .label { position: relative; }
+section > .label h2 { font-size: 22px; font-weight: 700; font-stretch: 100%; }
+section > .label p { color: var(--muted); font-size: 14px; margin-top: 6px; }
+section > .body { min-width: 0; display: grid; gap: 20px; }
+.body > p, .lede { max-width: 68ch; }
+@media (max-width: 820px) { section { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+
+/* Kind chips */
+.chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; font-weight: 500; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip.user { color: var(--user); background: var(--user-soft); }
+.chip.agent { color: var(--agent); background: var(--agent-soft); }
+.chip.det { color: var(--det); background: var(--det-soft); }
+
+/* Step track */
+.track { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; position: relative; }
+@media (max-width: 980px) { .track { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .track { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.step {
+  appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 12px 12px 14px; display: grid; gap: 8px; align-content: start; min-width: 0;
+  border-top: 4px solid var(--k); transition: transform .15s ease, box-shadow .15s ease;
+}
+.step:hover { transform: translateY(-2px); }
+.step[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--k); }
+.step .n { font-family: var(--font-mono); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+.step h3 { font-size: 16px; font-weight: 650; font-stretch: 95%; }
+.step .out { font-size: 13px; color: var(--muted); }
+.step.user { --k: var(--user); } .step.agent { --k: var(--agent); } .step.det { --k: var(--det); }
+@media (prefers-reduced-motion: reduce) { .step { transition: none; } .step:hover { transform: none; } }
+
+.detail { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+@media (max-width: 820px) { .detail { grid-template-columns: minmax(0, 1fr); } }
+.detail h3 { font-size: 22px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 14px 0 0; font-size: 14px; }
+.detail dt { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; padding-top: 2px; }
+.detail dd { margin: 0; }
+.detail .why { margin-top: 10px; color: var(--muted); }
+pre.code { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; color: var(--ink); }
+.outputs-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.outputs-row .o { border: 1px dashed var(--line); padding: 4px 10px; border-radius: 4px; background: var(--surface); }
+
+/* Tables */
+.tscroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+thead th { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--code-bg); }
+tbody th { font-weight: 600; white-space: nowrap; }
+td.yes { color: var(--det); } td.no { color: var(--warn); }
+.tag { font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 3px; border: 1px solid currentColor; white-space: nowrap; }
+.tag.mvp { color: var(--accent); } .tag.stretch { color: var(--agent); } .tag.later { color: var(--muted); }
+
+/* Principles */
+.principles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.principles li { background: var(--surface); padding: 16px; display: grid; gap: 6px; align-content: start; }
+.principles strong { font-family: var(--font-display); font-size: 17px; font-weight: 650; }
+.principles span { font-size: 14px; color: var(--muted); }
+.principles .src { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+/* Ideas */
+.ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.idea { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: grid; gap: 8px; align-content: start; }
+.idea.lead { grid-column: 1 / -1; border-color: var(--accent); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+@media (max-width: 820px) { .idea.lead { grid-template-columns: minmax(0, 1fr); } }
+.idea h3 { font-size: 18px; font-weight: 650; }
+.idea p { font-size: 14px; color: var(--muted); }
+.idea .pick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.grad { display: grid; gap: 8px; font-size: 13px; }
+.grad .row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 72px; gap: 10px; align-items: center; }
+.grad .bar { height: 10px; border-radius: 2px; background: var(--agent); }
+.grad .bar.d { background: var(--det); }
+.grad .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); }
+
+/* Two columns */
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 820px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: grid; gap: 10px; align-content: start; }
+.panel h3 { font-size: 17px; font-weight: 650; }
+.panel ol, .panel ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.panel .hint { font-size: 13px; color: var(--muted); }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; background: transparent; text-align: center; }
+
+/* Questions */
+.questions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.questions li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.questions .q { font-family: var(--font-mono); color: var(--accent); font-size: 14px; padding-top: 2px; }
+.questions strong { display: block; font-weight: 600; }
+.questions span { color: var(--muted); font-size: 14px; }
+
+footer { padding-block: 32px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: grid; gap: 6px; }
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="hero-text">
+  <div class="eyebrow">Hackathon architecture brief · draft v0.1 · 4 Nov 2026</div>
+  <h1>No<span class="clue">CLUE</span></h1>
+  <p class="thesis">Describe a process in your own words. NoCLUE designs it, builds the deterministic parts once, and runs it with people and agents in the loop.</p>
+  <div class="formula" aria-label="NoCLUE combines EVA process engine, Karel5 data engine and an AI designer">
+    <span class="term">EVA process engine</span><span class="op">+</span>
+    <span class="term">Karel5 data engine</span><span class="op">+</span>
+    <span class="term">AI designer for users</span><span class="op">=</span>
+    <span class="term" style="border-color:var(--accent);color:var(--accent)">NoCLUE</span>
+  </div>
+  <div class="meta">
+    <span>Challenge: 6 steps = 2 <span class="chip user">user</span> + 2 <span class="chip agent">agent</span> + 2 <span class="chip det">deterministic</span></span>
+  </div>
+  </div>
+  <figure class="mascot">
+    <a href="mascot/" title="Play with Clue-bot">
+      <img src="mascot/noclue-bot.webp" width="340" height="340"
+           alt="Clue-bot, the NoCLUE mascot: a detective robot that searches with a magnifying glass, has no clue, then gets an idea">
+    </a>
+    <figcaption>Meet Clue-bot · <a href="mascot/">play with it ↗</a></figcaption>
+  </figure>
+</header>
+
+<section id="demo">
+  <div class="label">
+    <h2>The demo pipeline</h2>
+    <p>Monthly overtime review. Select a step to see its contract.</p>
+  </div>
+  <div class="body">
+    <p class="lede">“Every month I want to check overtime from the attendance export, have someone look at the unusual cases, let the manager decide, and get a payout list for payroll plus a short summary for management.”</p>
+    <div class="track" id="track" role="group" aria-label="Pipeline steps"></div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+    <div class="outputs-row">
+      <span class="eyebrow">Outputs</span>
+      <span class="o">HTML report</span>
+      <span class="o">payout_lines.csv</span>
+      <span class="o">Projection → payroll inputs (preview · confirm · undo)</span>
+    </div>
+  </div>
+</section>
+
+<section id="kinds">
+  <div class="label">
+    <h2>Three step kinds</h2>
+    <p>Each kind has its own contract, cost and way of failing.</p>
+  </div>
+  <div class="body">
+    <div class="tscroll">
+      <table>
+        <thead><tr><th></th><th><span class="chip user">User</span></th><th><span class="chip agent">Agent</span></th><th><span class="chip det">Deterministic</span></th></tr></thead>
+        <tbody>
+          <tr><th>Who decides</th><td>A person</td><td>An LLM inside a narrow contract</td><td>Code: a frozen sub-pipeline</td></tr>
+          <tr><th>Typical work</th><td>Pick scope, upload, approve, comment</td><td>Classify, explain, spot anomalies, extract, write</td><td>Read, clean, join, aggregate, compute, validate</td></tr>
+          <tr><th>Defined by</th><td>JSON Schema form, assignee, deadline</td><td>Instruction, tool allowlist, output schema, budget, grounding rule</td><td>Sub-pipeline key + version, frame mapping</td></tr>
+          <tr><th>Same input → same output</th><td class="no">No</td><td class="no">No, but recorded and replayable</td><td class="yes">Yes</td></tr>
+          <tr><th>Cost per run</th><td>Human time</td><td>Tokens and seconds</td><td>Milliseconds</td></tr>
+          <tr><th>Verified by</th><td>Form validation</td><td>Schema, citations that resolve to rows, rules</td><td>Expectations, gates, output schema</td></tr>
+          <tr><th>On failure</th><td>Waits, reminds, escalates</td><td>Retries within budget, then a blocker for a person</td><td>Explained error or quarantined rows</td></tr>
+          <tr><th>Borrowed from</th><td>EVA <code>clovek</code></td><td>EVA <code>eva</code> + <code>ProfilBehu</code></td><td>Karel5 pipeline, EVA Datové úlohy</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="principles">
+  <div class="label">
+    <h2>Principles</h2>
+    <p>Lessons both projects already paid for.</p>
+  </div>
+  <div class="body">
+    <ul class="principles">
+      <li><strong>The model plans, the engine computes</strong><span>No LLM-produced number ever reaches an output.</span><span class="src">Karel5 · D6</span></li>
+      <li><strong>Done means verified over data</strong><span>A step closes when a check passes, never because the model says so.</span><span class="src">EVA invariant</span></li>
+      <li><strong>The process is data</strong><span>Versioned JSON; a running instance stays pinned to its version.</span><span class="src">EVA · Karel5</span></li>
+      <li><strong>Agent steps are narrow</strong><span>One instruction, allowlisted tools, schema, budget. The free-form pilot cost 8 runs and 2.8M tokens per case.</span><span class="src">EVA pilot N10</span></li>
+      <li><strong>Irreversible needs a person</strong><span>Every write goes preview → confirm → execute, with undo where possible.</span><span class="src">EVA P7</span></li>
+      <li><strong>Words from the model, numbers from the engine</strong><span>Narrative refers to values by binding: <code>{{payout.dept_summary.total}}</code>.</span><span class="src">new for NoCLUE</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="lifecycle">
+  <div class="label">
+    <h2>Design time vs run time</h2>
+    <p>Most AI work happens once, per version. Runs stay cheap.</p>
+  </div>
+  <div class="body">
+    <div class="two">
+      <div class="panel">
+        <h3>Design time · once per version</h3>
+        <ol>
+          <li><b>Intent capture.</b> Chat plus a source picker. Each source is marked read/write and static/dynamic, with sample files.</li>
+          <li><b>Process drafting.</b> The Designer agent proposes six steps with kinds, reasons, dependencies and bindings. Process gates check: DAG, the 2/2/2 mix, bindings resolve, writes only through projections.</li>
+          <li><b>Step elaboration.</b> Forms for user steps; instruction, tools and schema for agent steps; the <b>Builder agent</b> (KarelLoop port) builds each deterministic sub-pipeline on the samples until its gates pass.</li>
+          <li><b>Dry run</b> on samples, with simulated user answers.</li>
+          <li><b>Freeze and release</b> as immutable versions.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h3>Run time · every run</h3>
+        <ol>
+          <li>A trigger creates an instance pinned to the released version.</li>
+          <li>Every event calls one idempotent <code>advance(instance)</code>: a trigger, a submitted form, an agent run finishing, a sub-pipeline finishing, the watchdog.</li>
+          <li><code>advance</code> walks the steps in topological order and starts what is ready. It needs no long-running workflow process.</li>
+          <li>User steps land in the inbox; agent steps run inside their budget; deterministic steps run in <code>PipelineRunner</code>.</li>
+          <li>Outputs render; projections wait for confirmation.</li>
+        </ol>
+        <p class="hint">Pattern: EVA <code>PipelineMotor.PosunAsync</code>.</p>
+      </div>
+    </div>
+    <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> blocked
+  blocked --> ready: dependencies done
+  ready --> skipped: relevance false
+  ready --> running
+  running --> waiting_for_user: user step or agent asks
+  waiting_for_user --> running: answer arrives
+  running --> verifying
+  verifying --> done: check over data passes
+  verifying --> failed: retries exhausted
+  failed --> running: person resolves blocker
+  done --> invalidated: upstream input changed
+  invalidated --> ready
+</pre>
+    </div>
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="label">
+    <h2>Components</h2>
+    <p>Option A: .NET 10, reusing Karel5.Engine as a library.</p>
+  </div>
+  <div class="body">
+    <div class="diagram">
+<pre class="mermaid">
+flowchart TB
+  subgraph UI["NoCLUE Studio (React + xyflow)"]
+    CH["Intent chat"]
+    CV["Process canvas"]
+    IN["Step inspector"]
+    BX["Inbox"]
+    RV["Run view + lineage"]
+  end
+  subgraph API["NoCLUE API (.NET minimal API + SSE)"]
+    DS["Designer service"]
+    BL["Builder service"]
+    OR["Orchestrator: advance()"]
+    XU["User step executor"]
+    XA["Agent step executor"]
+    XD["Deterministic step executor"]
+    OUT["Outputs: renderers + projections"]
+  end
+  ENG["Karel5.Engine: tools, frames, runner, gates"]
+  LLM["LLM layer: IChatClient"]
+  REG["Registries: connectors, tools, processes, sub-pipelines"]
+  ST[("Store: instances, attempts, events")]
+  UI --> API
+  DS --> LLM
+  BL --> LLM
+  BL --> ENG
+  OR --> XU
+  OR --> XA
+  OR --> XD
+  XA --> LLM
+  XD --> ENG
+  OR --> ST
+  OR --> OUT
+  DS --> REG
+  BL --> REG
+</pre>
+    </div>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Component</th><th>Responsibility</th><th>Borrowed from</th></tr></thead>
+        <tbody>
+          <tr><th>Designer service</th><td>Intent + sources → process draft; change patches; process gates</td><td>new; <code>KarelChange</code> patch pattern</td></tr>
+          <tr><th>Builder service</th><td>Builds and repairs deterministic sub-pipelines on samples</td><td>Karel5 <code>KarelLoop</code>, <code>IKarelWorld</code></td></tr>
+          <tr><th>Orchestrator</th><td><code>advance()</code>, state machine, blockers, retries, invalidation</td><td>EVA <code>PipelineMotor</code>, <code>PipelinePrekazka</code></td></tr>
+          <tr><th>User step executor</th><td>Inbox task from a form schema; validates the answer</td><td>EVA <code>clovek</code> steps, “Co po vás chci”</td></tr>
+          <tr><th>Agent step executor</th><td>One narrow run with read-only tools over input frames; validates schema and citations</td><td>EVA <code>EvaVykonavatel</code>, <code>ProfilBehu</code>, <code>GroundingAudit</code></td></tr>
+          <tr><th>Deterministic step executor</th><td>Runs the pinned sub-pipeline, maps frames, applies gates</td><td>Karel5 <code>PipelineRunner</code>, <code>PipelineGates</code></td></tr>
+          <tr><th>Outputs</th><td>Report renderer, exports, projections with preview/confirm/undo</td><td>EVA P7 <code>IModulProjekce</code>, <code>IModulVystup</code></td></tr>
+          <tr><th>Store</th><td>Definitions, instances, append-only attempts and events</td><td>EVA <code>PipelineKrokBeh</code>, <code>PipelineUdalost</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The day-1 contract between the five tracks is the process JSON and one executor interface:</p>
+<pre class="code">interface IStepExecutor
+{
+    StepKind Kind { get; }                 // User | Agent | Deterministic
+    Task&lt;StepOutcome&gt; ExecuteAsync(StepContext ctx, CancellationToken ct);
+}
+// StepOutcome = Done(output) | WaitingForUser(taskId) | Running(runId)
+//             | Rejected(findings) | Technical(error) | Blocked(blocker)</pre>
+  </div>
+</section>
+
+<section id="outputs">
+  <div class="label">
+    <h2>Outputs and projections</h2>
+    <p>Reversibility decides how much a person must confirm.</p>
+  </div>
+  <div class="body">
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Output</th><th>Example</th><th>Reversible</th><th>Person confirms</th><th>Effort</th><th>Scope</th></tr></thead>
+        <tbody>
+          <tr><th>Report (HTML / PDF)</th><td>Monthly overtime summary</td><td class="yes">Yes</td><td>No</td><td>Low</td><td><span class="tag mvp">MVP</span></td></tr>
+          <tr><th>Table export</th><td><code>payout_lines.csv</code> / .xlsx</td><td class="yes">Yes</td><td>No</td><td>Low</td><td><span class="tag mvp">MVP</span></td></tr>
+          <tr><th>Projection to a system</th><td>Payout lines → payroll inputs</td><td class="yes">With undo</td><td><b>Yes</b></td><td>Medium</td><td><span class="tag mvp">MVP · mock target</span></td></tr>
+          <tr><th>Dashboard</th><td>Overtime by department, drill-down</td><td class="yes">Yes</td><td>No</td><td>Medium</td><td><span class="tag stretch">Stretch</span></td></tr>
+          <tr><th>Notification</th><td>Email or Teams to the manager</td><td class="no">No, it is sent</td><td><b>Yes</b></td><td>Low–medium</td><td><span class="tag stretch">Stretch</span></td></tr>
+          <tr><th>Dataset for another process</th><td>Feeds a “yearly 150 h cap” process</td><td class="yes">Yes</td><td>No</td><td>Medium</td><td><span class="tag stretch">Stretch</span></td></tr>
+          <tr><th>Knowledge update</th><td>Agent proposes a new rule or code-list entry</td><td class="yes">Yes</td><td><b>Yes</b></td><td>Medium</td><td><span class="tag later">Later</span></td></tr>
+          <tr><th>API / webhook</th><td>POST results to an endpoint</td><td class="no">No</td><td><b>Yes</b></td><td>Low</td><td><span class="tag later">Later</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="two">
+      <div class="panel">
+        <h3>Projection contract</h3>
+<pre class="code">Preview(run, target)  → before/after rows, warnings,
+                        fingerprint  (no side effects)
+Execute(previewId)    → only after a person confirms;
+                        idempotent; "stale" if the
+                        target changed since preview
+Undo(executionId)     → where the target supports it</pre>
+        <p class="hint">From EVA's P7 module contracts.</p>
+      </div>
+      <div class="panel">
+        <h3>Report composition</h3>
+        <p style="font-size:14px">The agent writes narrative with placeholders; the renderer fills values from frames; a grounding check rejects any digit outside a binding.</p>
+<pre class="code">Logistics logged {{payout.dept_summary
+  [department='Logistics'].hours}} hours
+of overtime, the highest this month.</pre>
+        <p class="hint">Every rendered number links back through lineage to its source cell.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="ideas">
+  <div class="label">
+    <h2>Making it interesting</h2>
+    <p>Without these, the challenge is a workflow engine. Pick one or two.</p>
+  </div>
+  <div class="body">
+    <div class="ideas">
+      <div class="idea lead">
+        <div style="display:grid;gap:8px">
+          <span class="pick">Recommended demo story</span>
+          <h3>Graduation: an agent step becomes deterministic</h3>
+          <p>After several runs NoCLUE sees that the <i>Classify unusual overtime</i> step follows a stable pattern. The Builder proposes a sub-pipeline that reproduces it, measured against past runs. The user swaps the step's kind and the cost per run drops. Agents explore, the engine crystallizes.</p>
+        </div>
+        <div class="grad" aria-label="Illustrative cost per run before and after graduation">
+          <div class="row"><span>run 1–10</span><div class="bar" style="width:100%"></div><span class="v">~150k tok</span></div>
+          <div class="row"><span>proposal</span><div class="bar d" style="width:62%"></div><span class="v">47/50 match</span></div>
+          <div class="row"><span>run 11+</span><div class="bar d" style="width:4%"></div><span class="v">~20 ms</span></div>
+          <span class="hint" style="color:var(--muted);font-size:12px">Illustrative figures, not measured.</span>
+        </div>
+      </div>
+      <div class="idea"><h3>Explain any number</h3><p>Click a figure in the report and follow it back through the steps to <code>attendance.csv!214</code>. Karel5's cell-level <code>Origin</code> already does this.</p></div>
+      <div class="idea"><h3>What-if replay</h3><p>Change one manager decision and re-run instantly, reusing the recorded agent outputs. No tokens, reproducible.</p></div>
+      <div class="idea"><h3>Kind trade-off meter</h3><p>The canvas shows cost, latency and determinism per step. Try switching a step's kind before committing.</p></div>
+      <div class="idea"><h3>Self-repairing steps</h3><p>A new file breaks a sub-pipeline; the Builder proposes a patch, proves it on samples and the failing file, and a person accepts it. AI repairs the pipeline, never the data.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="scope">
+  <div class="label">
+    <h2>Hackathon scope</h2>
+    <p>Five people, five parallel tracks.</p>
+  </div>
+  <div class="body">
+    <div class="two">
+      <div class="panel">
+        <h3>MVP</h3>
+        <ul>
+          <li>Intent chat → a 6-step draft that passes the process gates</li>
+          <li>Canvas with kinds; an inspector for each kind</li>
+          <li>Builder builds one sub-pipeline live (the other may be pre-built)</li>
+          <li>Inbox for both user steps</li>
+          <li>Both agent steps with schema and citation checks</li>
+          <li>Report with bound numbers, CSV export, projection to a mock target</li>
+          <li>Run timeline from the event log</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Stretch and out of scope</h3>
+        <ul>
+          <li><span class="tag stretch">Stretch</span> Graduation, explain-any-number, what-if replay</li>
+          <li><span class="tag stretch">Stretch</span> Notifications, process chaining</li>
+          <li><span class="tag later">Out</span> Auth and tenants, real payroll writes, scheduling, scale</li>
+        </ul>
+      </div>
+    </div>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Track</th><th>First deliverable</th></tr></thead>
+        <tbody>
+          <tr><th>Orchestrator + store + API</th><td><code>advance()</code> runs the example JSON with stub executors</td></tr>
+          <tr><th>Designer agent + process gates</th><td>Intent → a valid 6-step JSON</td></tr>
+          <tr><th>Builder + deterministic executor</th><td>The <code>overtime</code> sub-pipeline built and run from the samples</td></tr>
+          <tr><th>Agent executor + outputs</th><td>Steps 3 and 6 with verification; report renderer</td></tr>
+          <tr><th>Studio UI</th><td>Canvas, inspector, inbox, run view</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="risks">
+  <div class="label">
+    <h2>Risks</h2>
+  </div>
+  <div class="body">
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+        <tbody>
+          <tr><th>Designer drafts invalid processes</th><td>JSON schema + process gates with explained errors + patch editing; templates as a fallback</td></tr>
+          <tr><th>Builder too slow on stage</th><td>Pre-build one sub-pipeline, record sessions, build the smaller one live</td></tr>
+          <tr><th>Ungrounded agent output</th><td>Output schema, citations must resolve to rows, no digits outside bindings</td></tr>
+          <tr><th>Prompt injection through data</th><td>Data passed as data, read-only tools, writes only through confirmed projections</td></tr>
+          <tr><th>Rate limits during the demo</th><td>Per-pass LLM budget (EVA hit 429s with 56 parallel runs), sequential agent steps, replay fallback</td></tr>
+          <tr><th>Personal data</th><td>Synthetic data only</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="questions">
+  <div class="label">
+    <h2>For discussion</h2>
+    <p>Decisions we need from the architects.</p>
+  </div>
+  <div class="body">
+    <ol class="questions">
+      <li><span class="q">Q1</span><div><strong>Reuse boundary</strong><span>Reference Karel5.Engine as-is, fork it, or extract a shared package that ANA's Hris.Data also uses?</span></div></li>
+      <li><span class="q">Q2</span><div><strong>Process model</strong><span>Is a DAG with dependsOn + relevance enough, or do we need loops such as “repeat step 3 until the manager is satisfied”?</span></div></li>
+      <li><span class="q">Q3</span><div><strong>Agent step granularity</strong><span>One step = one tool-calling run with a budget, or can it contain sub-steps?</span></div></li>
+      <li><span class="q">Q4</span><div><strong>User step widgets</strong><span>JSON Schema forms only, or also a review table with per-row decisions, upload and four-eyes approval?</span></div></li>
+      <li><span class="q">Q5</span><div><strong>Agent outputs</strong><span>JSON on the step attempt, or frames that deterministic steps consume directly?</span></div></li>
+      <li><span class="q">Q6</span><div><strong>Replayability</strong><span>Do we promise that recorded agent outputs + frozen sub-pipelines give an identical rerun?</span></div></li>
+      <li><span class="q">Q7</span><div><strong>Projection safety</strong><span>Is preview/confirm/undo the default for every write? Which demo target: SQLite, Excel, mock REST?</span></div></li>
+      <li><span class="q">Q8</span><div><strong>Connectors</strong><span>One abstraction for read and write, or separate source and sink types as in Karel5 and EVA?</span></div></li>
+      <li><span class="q">Q9</span><div><strong>Graduation</strong><span>The most distinctive story, but it needs run history. Build it in the hackathon?</span></div></li>
+      <li><span class="q">Q10</span><div><strong>Models</strong><span>Which models at design time and at run time, and what is the fallback for the demo?</span></div></li>
+      <li><span class="q">Q11</span><div><strong>UI base</strong><span>Build on the Karel5 web app (xyflow canvas, grids) or start a lean new Studio?</span></div></li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <span>Full write-up and example JSON: <code>docs/architecture-proposal.md</code>, <code>docs/examples/</code> in the NoCLUE repository.</span>
+  <span>Sources: ANA / EVA (<code>App/Hris.Eva/Pipeline</code>, <code>App/Hris.Data</code>) and Karel5 (<code>src/Karel5.Engine</code>, <code>src/Karel5.Agent</code>).</span>
+</footer>
+
+</div>
+
+<script>
+const STEPS = [
+  { id: "scope", kind: "user", title: "Choose month and upload attendance", out: "month, attendance.csv",
+    does: "The HR specialist picks the month and uploads the export.", why: "The run needs a period and the data for it.",
+    contract: [["assignee","role:hr-specialist"],["ui","form from JSON Schema"],["verify","form valid · file has rows"],["deadline","3 days"]],
+    json: `{
+  "id": "scope",
+  "kind": "user",
+  "user": {
+    "assignee": "role:hr-specialist",
+    "ui": "form",
+    "formSchema": {
+      "required": ["month", "attendanceFile"],
+      "properties": {
+        "month": { "pattern": "^\\\\d{4}-\\\\d{2}$" },
+        "attendanceFile": { "format": "file" }
+      }
+    }
+  }
+}` },
+  { id: "overtime", kind: "det", title: "Compute overtime per employee", out: "frame overtime_by_employee",
+    does: "A frozen sub-pipeline of 11 Karel5 tools: parse times, hours per shift, join contracts, weekly overtime, monthly totals, legal-limit flags.",
+    why: "Hours and limits must be computed exactly, the same way every month.",
+    contract: [["pipeline","overtime-calc v1"],["tools","csv.read_table · parse_date · derive · join · aggregate"],["rules","shift 0–16 h else quarantine · §93: avg ≤ 8 h/week, ≤ 150 h/year"],["verify","pipeline gates · output schema"]],
+    json: `{
+  "id": "overtime",
+  "kind": "deterministic",
+  "dependsOn": ["scope"],
+  "deterministic": {
+    "pipeline": { "key": "overtime-calc", "version": 1 },
+    "sources": {
+      "attendance": "$steps.scope.output.attendanceFile",
+      "contracts": "source:contracts"
+    },
+    "outputs": { "overtime_by_employee": "monthly_flags" }
+  }
+}` },
+  { id: "anomalies", kind: "agent", title: "Classify unusual overtime", out: "findings[] with evidence",
+    does: "Classifies each flagged employee as data_error, expected_peak or needs_decision, with a one-line reason and cited rows.",
+    why: "The reasons are in the data, not in a formula. Somebody must look before the manager decides.",
+    contract: [["tools","inspect_data · read_rows · knowledge_search (read-only)"],["output","JSON schema: findings[]"],["grounding","every finding cites a row that exists"],["budget","12 turns · 150k tokens · 120 s"]],
+    json: `{
+  "id": "anomalies",
+  "kind": "agent",
+  "dependsOn": ["overtime"],
+  "inputs": { "table": "$steps.overtime.frames.overtime_by_employee" },
+  "agent": {
+    "instruction": "Classify each flagged employee ...",
+    "tools": ["inspect_data", "read_rows", "knowledge_search"],
+    "toolAccess": "read-only",
+    "outputSchema": { "$ref": "#/schemas/findings" },
+    "budget": { "maxTurns": 12, "maxTokens": 150000 }
+  },
+  "verify": ["schema", "citations-resolve"],
+  "maxAttempts": 2
+}` },
+  { id: "decision", kind: "user", title: "Manager decides on findings", out: "decisions[]",
+    does: "The department manager approves, reduces or rejects each finding in a review table, with a comment.",
+    why: "Approving overtime is a manager's decision, not the agent's.",
+    contract: [["assignee","role:department-manager"],["ui","review table, one decision per row"],["relevance","only if findings exist"],["verify","every row decided"]],
+    json: `{
+  "id": "decision",
+  "kind": "user",
+  "dependsOn": ["anomalies"],
+  "relevance": "$steps.anomalies.output.findings.length > 0",
+  "user": {
+    "assignee": "role:department-manager",
+    "ui": "review-table",
+    "rows": "$steps.anomalies.output.findings",
+    "perRow": {
+      "decision": { "enum": ["approve", "reduce", "reject"] },
+      "approved_hours": { "type": "number" },
+      "comment": { "type": "string" }
+    }
+  }
+}` },
+  { id: "payout", kind: "det", title: "Apply decisions and compute payout", out: "payout_lines, dept_summary",
+    does: "A second sub-pipeline applies the decisions, computes the overtime premium and totals per department.",
+    why: "Money must be computed by the engine, reproducibly.",
+    contract: [["pipeline","overtime-payout v1"],["rule","§114: premium ≥ 25 % of average earnings"],["verify","gates · Σ lines = Σ departments"],["feeds","report, CSV export, projection"]],
+    json: `{
+  "id": "payout",
+  "kind": "deterministic",
+  "dependsOn": ["overtime", "decision"],
+  "deterministic": {
+    "pipeline": { "key": "overtime-payout", "version": 1 },
+    "inputs": {
+      "overtime": "$steps.overtime.frames.overtime_by_employee",
+      "decisions": "$steps.decision.output.rows"
+    }
+  },
+  "verify": ["pipeline-gates",
+    "sum(payout_lines.amount) == sum(dept_summary.amount)"]
+}` },
+  { id: "summary", kind: "agent", title: "Write management summary", out: "report narrative",
+    does: "Writes up to 200 words for management. Every number is a binding into step 5's frames.",
+    why: "Management wants three paragraphs, not a table.",
+    contract: [["tools","inspect_data (read-only)"],["output","markdown with {{bindings}}"],["grounding","no digits outside bindings; every binding resolves"],["budget","6 turns · 60k tokens · 60 s"]],
+    json: `{
+  "id": "summary",
+  "kind": "agent",
+  "dependsOn": ["payout", "anomalies", "decision"],
+  "agent": {
+    "instruction": "Write a short management summary ...
+      Refer to every number only through a binding.",
+    "tools": ["inspect_data"],
+    "outputSchema": { "required": ["markdown"] }
+  },
+  "verify": ["schema", "no-literal-numbers", "bindings-resolve"]
+}` }
+];
+const KIND_LABEL = { user: "user", agent: "agent", det: "deterministic" };
+const track = document.getElementById("track");
+const detail = document.getElementById("detail");
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+STEPS.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "step " + s.kind;
+  b.id = "step-" + s.id;
+  b.setAttribute("aria-pressed", "false");
+  b.innerHTML = `<span class="n"><span>${i + 1} · ${s.id}</span></span>
+    <span class="chip ${s.kind}">${KIND_LABEL[s.kind]}</span>
+    <h3>${esc(s.title)}</h3><span class="out">→ ${esc(s.out)}</span>`;
+  b.addEventListener("click", () => select(i));
+  track.appendChild(b);
+});
+
+function select(i) {
+  const s = STEPS[i];
+  track.querySelectorAll(".step").forEach((el, j) => el.setAttribute("aria-pressed", String(i === j)));
+  detail.innerHTML = `<div>
+      <h3><span class="mono" style="color:var(--muted);font-size:14px">step ${i + 1}</span> ${esc(s.title)} <span class="chip ${s.kind}">${KIND_LABEL[s.kind]}</span></h3>
+      <p style="margin-top:10px">${esc(s.does)}</p>
+      <p class="why">Why: ${esc(s.why)}</p>
+      <dl>${s.contract.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    </div>
+    <pre class="code">${esc(s.json)}</pre>`;
+  try { localStorage.setItem("noclue-step", String(i)); } catch (e) {}
+}
+
+let start = 2;
+try { const v = parseInt(localStorage.getItem("noclue-step"), 10); if (v >= 0 && v < STEPS.length) start = v; } catch (e) {}
+select(start);
+</script>
