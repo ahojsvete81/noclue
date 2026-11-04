@@ -7,19 +7,19 @@
 <style>
 /* Layout: one reading column with a left label rail on wide screens; the 6-step track is the hero and the only interactive element. */
 :root {
-  --bg: #f3f5f3;
+  --bg: #eef1f4;
   --surface: #ffffff;
-  --ink: #18201b;
-  --muted: #5b675f;
-  --line: #d8ded9;
-  --accent: #1f5e4a;
+  --ink: #141b22;
+  --muted: #55626d;
+  --line: #d5dce2;
+  --accent: #a3561a;
   --user: #a8620f;
   --user-soft: #f8ead6;
   --agent: #2f5fa8;
   --agent-soft: #e2eaf7;
   --det: #3f6b45;
   --det-soft: #e1eee2;
-  --code-bg: #eef1ee;
+  --code-bg: #e8edf1;
   --warn: #9a3b1c;
   --font-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -27,15 +27,15 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #111613; --surface: #19201b; --ink: #e4ebe6; --muted: #9aa89f; --line: #2c3630;
-    --accent: #7cc4a6; --user: #e6a456; --user-soft: #3a2b17; --agent: #86aef0; --agent-soft: #1d2a40;
-    --det: #8fc596; --det-soft: #1d3020; --code-bg: #151b17; --warn: #f0906b; color-scheme: dark;
+    --bg: #0b1116; --surface: #121b22; --ink: #dfe7ec; --muted: #8a9daa; --line: #24323c;
+    --accent: #e8913a; --user: #e39b4c; --user-soft: #33261a; --agent: #6fa8dc; --agent-soft: #172736;
+    --det: #8fbf9f; --det-soft: #16271f; --code-bg: #0f171d; --warn: #f0906b; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #111613; --surface: #19201b; --ink: #e4ebe6; --muted: #9aa89f; --line: #2c3630;
-  --accent: #7cc4a6; --user: #e6a456; --user-soft: #3a2b17; --agent: #86aef0; --agent-soft: #1d2a40;
-  --det: #8fc596; --det-soft: #1d3020; --code-bg: #151b17; --warn: #f0906b; color-scheme: dark;
+  --bg: #0b1116; --surface: #121b22; --ink: #dfe7ec; --muted: #8a9daa; --line: #24323c;
+  --accent: #e8913a; --user: #e39b4c; --user-soft: #33261a; --agent: #6fa8dc; --agent-soft: #172736;
+  --det: #8fbf9f; --det-soft: #16271f; --code-bg: #0f171d; --warn: #f0906b; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -56,17 +56,14 @@ a { color: var(--accent); }
 /* Header */
 header.hero { padding-block: 56px 32px; display: grid; gap: 20px; }
 .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.hero h1 { font-size: clamp(44px, 8vw, 88px); font-weight: 800; font-stretch: 112%; letter-spacing: -0.02em; }
+.hero h1 { font-size: clamp(40px, 7vw, 80px); font-weight: 500; font-stretch: 125%; letter-spacing: 0.16em; text-transform: uppercase; }
 .hero h1 .clue { color: var(--accent); }
 .hero .thesis { font-size: clamp(18px, 2.2vw, 22px); max-width: 44ch; color: var(--ink); }
 .hero .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 14px; }
 .hero-text { display: grid; gap: 20px; min-width: 0; }
-.mascot { margin: 0; display: grid; justify-items: center; gap: 6px; }
-.mascot a { display: block; border-radius: 12px; }
-.mascot img { display: block; width: clamp(220px, 30vw, 340px); height: auto; aspect-ratio: 1; }
-.mascot figcaption { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: center; }
-@media (min-width: 821px) { header.hero { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 32px; } }
-@media (max-width: 820px) { .mascot { order: -1; } .mascot img { width: min(260px, 70vw); } }
+.levels { margin: 8px 0 0; display: grid; gap: 8px; }
+.levels img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 1; border-radius: clamp(12px, 4vw, 48px); }
+.levels figcaption { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; color: var(--muted); }
 .formula { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 14px; }
 .formula .term { padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
 .formula .op { color: var(--muted); }
@@ -186,14 +183,36 @@ footer { padding-block: 32px 0; border-top: 1px solid var(--line); color: var(--
     <span>Challenge: 6 steps = 2 <span class="chip user">user</span> + 2 <span class="chip agent">agent</span> + 2 <span class="chip det">deterministic</span></span>
   </div>
   </div>
-  <figure class="mascot">
-    <a href="mascot/" title="Play with Clue-bot">
-      <img src="mascot/noclue-bot.webp" width="340" height="340"
-           alt="Clue-bot, the NoCLUE mascot: a detective robot that searches with a magnifying glass, has no clue, then gets an idea">
-    </a>
-    <figcaption>Meet Clue-bot · <a href="mascot/">play with it ↗</a></figcaption>
+  <figure class="levels">
+    <img src="inception/noclue-levels.svg" width="1200" height="400"
+         alt="An animated dive through three levels: the process pipeline, the deterministic sub-pipeline inside one of its steps, and the logic inside one tool. A kick brings the results back to the surface.">
+    <figcaption>Level 1 → level 2 → level 3, then the kick. Every deterministic step is a pipeline of its own.</figcaption>
   </figure>
 </header>
+
+<section id="concept">
+  <div class="label">
+    <h2>The concept</h2>
+    <p>Dreams within dreams, pipelines within pipelines.</p>
+  </div>
+  <div class="body">
+    <p class="lede">In <i>Inception</i> a team plants an idea and goes deeper, level by level. NoCLUE does the same with processes: the user plants an idea, the AI designer builds the levels, and every deterministic step opens into a pipeline of its own.</p>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>In the film</th><th>In NoCLUE</th></tr></thead>
+        <tbody>
+          <tr><th>Inception</th><td>The user describes an idea in plain language. NoCLUE turns it into a pipeline the user recognises as their own.</td></tr>
+          <tr><th>The architect</th><td>The AI designer builds the pipeline and its deterministic sub-pipelines at authoring time.</td></tr>
+          <tr><th>A dream within a dream</th><td>A deterministic step holds a sub-pipeline of tools, and a tool holds its own logic.</td></tr>
+          <tr><th>Time per level</th><td>Level 1 takes days (people decide), level 2 seconds, level 3 milliseconds.</td></tr>
+          <tr><th>The totem</th><td>Expectations and gates tell computed facts from model guesses. Numbers never come from an LLM.</td></tr>
+          <tr><th>The kick</th><td>Results ride back up the levels into the output: a report or a projection.</td></tr>
+          <tr><th>Limbo</th><td>Unbounded nesting or agent loops. NoCLUE caps depth and steps.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
 
 <section id="demo">
   <div class="label">
