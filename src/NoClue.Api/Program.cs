@@ -1,0 +1,40 @@
+using Microsoft.EntityFrameworkCore;
+using NoClue.Api.Agents;
+using NoClue.Api.Data;
+using NoClue.Api.Endpoints;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
+builder.Services.AddDbContext<NoClueDb>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("Db")));
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
+builder.Services.AddCoreServices();                          // Endpoints/CoreServices.cs  (core API track)
+builder.Services.AddAgentServices(builder.Configuration);    // Agents/AgentServices.cs    (agents track)
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<NoClueDb>();
+    await Seed.EnsureAsync(db, app.Environment.ContentRootPath);
+}
+
+app.UseDefaultFiles();
+app.UseStaticFiles();   // built web app (web/dist) can be copied to wwwroot for a single-process demo
+
+var api = app.MapGroup("/api");
+api.MapGet("/health", () => Results.Ok(new { ok = true }));
+api.MapPost("/admin/reset", async (NoClueDb db, IWebHostEnvironment env) =>
+{
+    await Seed.EnsureAsync(db, env.ContentRootPath, reset: true);
+    return Results.Ok(new { reset = true });
+});
+
+api.MapProjectEndpoints();    // Endpoints/ProjectEndpoints.cs   (core API track)
+api.MapSectionEndpoints();    // Endpoints/SectionEndpoints.cs   (core API track)
+api.MapKnowledgeEndpoints();  // Endpoints/KnowledgeEndpoints.cs (core API track)
+api.MapPlaybookEndpoints();   // Endpoints/PlaybookEndpoints.cs  (section playbooks, Playbooks/*.md)
+api.MapAgentEndpoints();      // Agents/AgentEndpoints.cs        (agents track)
+
+app.MapFallbackToFile("index.html");
+app.Run();

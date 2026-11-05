@@ -1,0 +1,59 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace NoClue.Api.Data;
+
+public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
+{
+    public DbSet<Expert> Experts => Set<Expert>();
+    public DbSet<KbProject> KbProjects => Set<KbProject>();
+    public DbSet<KbDocument> KbDocuments => Set<KbDocument>();
+    public DbSet<SectionConfig> SectionConfigs => Set<SectionConfig>();
+
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectFile> ProjectFiles => Set<ProjectFile>();
+    public DbSet<Section> Sections => Set<Section>();
+    public DbSet<SectionPatch> SectionPatches => Set<SectionPatch>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<AgentEvent> AgentEvents => Set<AgentEvent>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Expert>(e =>
+        {
+            e.Property(x => x.Languages).AsJson();
+            e.Property(x => x.Skills).AsJson();
+        });
+        b.Entity<KbProject>(e =>
+        {
+            e.Property(x => x.Technologies).AsJson();
+            e.Property(x => x.ExpertIds).AsJson();
+        });
+        b.Entity<KbDocument>(e => e.Property(x => x.Tags).AsJson());
+        b.Entity<SectionConfig>(e =>
+        {
+            e.HasKey(x => x.Key);
+            e.Property(x => x.RequiredSkills).AsJson();
+            e.Property(x => x.KnowledgeTags).AsJson();
+            e.Property(x => x.Checklist).AsJson();
+            e.Property(x => x.DependsOn).AsJson();
+        });
+
+        b.Entity<ProjectFile>(e => e.HasIndex(x => x.ProjectId));
+        b.Entity<Section>(e =>
+        {
+            e.HasIndex(x => x.ProjectId);
+            e.Property(x => x.BackupExpertIds).AsJson();
+            e.Property(x => x.Items).AsJson();
+            e.Property(x => x.Questions).AsJson();
+        });
+        b.Entity<SectionPatch>(e =>
+        {
+            e.HasIndex(x => x.SectionId);
+            e.Property(x => x.ItemUpdates).AsJson();
+        });
+        b.Entity<ChatMessage>(e => e.HasIndex(x => x.SectionId));
+        b.Entity<TaskItem>(e => e.HasIndex(x => x.ProjectId));
+        b.Entity<AgentEvent>(e => e.HasIndex(x => new { x.ProjectId, x.Id }));
+    }
+}

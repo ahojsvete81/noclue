@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Parallel builds: set NOCLUE_BUILD=<name> to build into .build/<name>/ instead of bin/obj,
+    so several people (or agents) can run `dotnet build` at the same time without file locks.
+    Without the variable the normal bin/ and obj/ folders are used.
+  -->
+  <PropertyGroup Condition="'$(NOCLUE_BUILD)' != ''">
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).build\$(NOCLUE_BUILD)\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory).build\$(NOCLUE_BUILD)\bin\$(MSBuildProjectName)\</BaseOutputPath>
+    <!-- the regular bin/obj folders are no longer the output, so exclude them explicitly -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

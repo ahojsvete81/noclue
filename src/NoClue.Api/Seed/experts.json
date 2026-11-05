@@ -1,0 +1,294 @@
+[
+  {
+    "id": 1,
+    "name": "Tereza Nováková",
+    "role": "bid_manager",
+    "roleTitle": "Bid manager",
+    "team": "Sales & Bids",
+    "location": "Prague",
+    "email": "tereza.novakova@ardelin.example",
+    "languages": ["Czech", "English", "German"],
+    "skills": [
+      { "skill": "bid.management", "level": 3 },
+      { "skill": "analysis.requirements", "level": 3 },
+      { "skill": "presales.references", "level": 2 },
+      { "skill": "commercial.pricing", "level": 1 }
+    ],
+    "allocationPct": 50,
+    "availableFrom": null,
+    "bio": "Leads Ardelin's bid office in Prague. Has run more than 60 public and private tenders in logistics, energy and manufacturing, including the winning bids for Danubia Freight and Alpenland Spedition. Owns win themes, the bid calendar and the final proposal quality gate."
+  },
+  {
+    "id": 2,
+    "name": "Martin Dvořák",
+    "role": "solution_architect",
+    "roleTitle": "Lead solution architect",
+    "team": "Architecture Office",
+    "location": "Prague",
+    "email": "martin.dvorak@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "architecture.solution", "level": 3 },
+      { "skill": "cloud.azure", "level": 3 },
+      { "skill": "integration.api", "level": 3 },
+      { "skill": "integration.sap", "level": 3 },
+      { "skill": "security.identity", "level": 2 }
+    ],
+    "allocationPct": 100,
+    "availableFrom": "2026-12-01",
+    "bio": "Ardelin's most senior architect for logistics platforms. Designed the Danubia Freight track & trace portal and the Silesia Retail SAP event platform. Fully booked on the Rhein-Main Bus go-live until the end of November 2026; can review but not own new bids before December."
+  },
+  {
+    "id": 3,
+    "name": "Lukas Brenner",
+    "role": "solution_architect",
+    "roleTitle": "Solution architect",
+    "team": "Architecture Office",
+    "location": "Munich",
+    "email": "lukas.brenner@ardelin.example",
+    "languages": ["German", "English"],
+    "skills": [
+      { "skill": "architecture.solution", "level": 3 },
+      { "skill": "cloud.azure", "level": 2 },
+      { "skill": "integration.api", "level": 3 },
+      { "skill": "integration.sap", "level": 2 }
+    ],
+    "allocationPct": 40,
+    "availableFrom": null,
+    "bio": "Integration-focused architect at Ardelin GmbH. Architect of the Alpenland Spedition carrier integration hub (Azure API Management, Logic Apps, Service Bus, 14 carrier APIs). Strong in API design, event-driven integration and SAP S/4HANA OData interfaces."
+  },
+  {
+    "id": 4,
+    "name": "Jana Svobodová",
+    "role": "project_manager",
+    "roleTitle": "Senior project manager",
+    "team": "Delivery",
+    "location": "Brno",
+    "email": "jana.svobodova@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "delivery.planning", "level": 3 },
+      { "skill": "delivery.agile", "level": 3 },
+      { "skill": "delivery.risk", "level": 2 },
+      { "skill": "commercial.pricing", "level": 1 }
+    ],
+    "allocationPct": 30,
+    "availableFrom": null,
+    "bio": "PMP and PSM II certified project manager. Delivered the Danubia Freight track & trace portal (14 months, 9 people, on budget) and the Vltava Energie employee portal. Runs hybrid delivery: fixed milestones for the client, two-week sprints inside."
+  },
+  {
+    "id": 5,
+    "name": "Florian Weber",
+    "role": "project_manager",
+    "roleTitle": "Project manager",
+    "team": "Delivery",
+    "location": "Munich",
+    "email": "florian.weber@ardelin.example",
+    "languages": ["German", "English"],
+    "skills": [
+      { "skill": "delivery.planning", "level": 2 },
+      { "skill": "delivery.agile", "level": 2 },
+      { "skill": "delivery.risk", "level": 1 }
+    ],
+    "allocationPct": 70,
+    "availableFrom": null,
+    "bio": "Project manager at Ardelin GmbH, previously Scrum Master on the Alpenland Spedition integration hub. Experienced with German-speaking logistics clients and multi-vendor coordination."
+  },
+  {
+    "id": 6,
+    "name": "Petr Horák",
+    "role": "security_architect",
+    "roleTitle": "Security architect",
+    "team": "Security & Compliance",
+    "location": "Prague",
+    "email": "petr.horak@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "security.identity", "level": 3 },
+      { "skill": "security.compliance", "level": 3 },
+      { "skill": "legal.gdpr", "level": 2 },
+      { "skill": "cloud.azure", "level": 2 }
+    ],
+    "allocationPct": 60,
+    "availableFrom": null,
+    "bio": "Owner of the Ardelin Information Security Standard and the ISO/IEC 27001 ISMS. CISSP. Designed identity and access for the Bohemia Pojišťovna claims portal (Okta) and the Vltava Energie employee portal."
+  },
+  {
+    "id": 7,
+    "name": "Katharina Vogel",
+    "role": "cloud_architect",
+    "roleTitle": "Cloud architect",
+    "team": "Cloud Platform",
+    "location": "Munich",
+    "email": "katharina.vogel@ardelin.example",
+    "languages": ["German", "English"],
+    "skills": [
+      { "skill": "cloud.azure", "level": 3 },
+      { "skill": "architecture.solution", "level": 2 },
+      { "skill": "security.identity", "level": 2 },
+      { "skill": "delivery.support", "level": 2 }
+    ],
+    "allocationPct": 50,
+    "availableFrom": null,
+    "bio": "Microsoft Certified Azure Solutions Architect Expert. Builds Ardelin's Azure landing zones, CI/CD and operations model. Ran the Azure platform for Alpenland Spedition and Rhein-Main Bus, including disaster recovery between Germany West Central and West Europe."
+  },
+  {
+    "id": 8,
+    "name": "Eva Marková",
+    "role": "legal_counsel",
+    "roleTitle": "Legal counsel",
+    "team": "Legal",
+    "location": "Prague",
+    "email": "eva.markova@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "legal.contracts", "level": 3 },
+      { "skill": "legal.gdpr", "level": 3 }
+    ],
+    "allocationPct": 20,
+    "availableFrom": null,
+    "bio": "Senior legal counsel at Ardelin s.r.o., member of the Czech Bar Association. Negotiates IT services contracts, data processing agreements and public procurement terms. Maintains the Ardelin standard terms and the negotiation playbook."
+  },
+  {
+    "id": 9,
+    "name": "Stefan Huber",
+    "role": "legal_counsel",
+    "roleTitle": "Legal counsel (DACH)",
+    "team": "Legal",
+    "location": "Munich",
+    "email": "stefan.huber@ardelin.example",
+    "languages": ["German", "English"],
+    "skills": [
+      { "skill": "legal.contracts", "level": 3 },
+      { "skill": "legal.gdpr", "level": 2 }
+    ],
+    "allocationPct": 60,
+    "availableFrom": null,
+    "bio": "Rechtsanwalt, in-house counsel for Ardelin GmbH. Covers contracts under German law, liability and insurance questions, and works-council topics for German clients."
+  },
+  {
+    "id": 10,
+    "name": "Ondřej Král",
+    "role": "commercial_controller",
+    "roleTitle": "Commercial controller",
+    "team": "Finance",
+    "location": "Prague",
+    "email": "ondrej.kral@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "commercial.pricing", "level": 3 },
+      { "skill": "delivery.risk", "level": 1 }
+    ],
+    "allocationPct": 40,
+    "availableFrom": null,
+    "bio": "Owns the Ardelin rate card, margin rules and deal approvals. Builds fixed-price and managed-service price models and signs off every offer above EUR 250k with the CFO."
+  },
+  {
+    "id": 11,
+    "name": "Lucie Benešová",
+    "role": "presales_consultant",
+    "roleTitle": "Presales consultant",
+    "team": "Sales & Bids",
+    "location": "Prague",
+    "email": "lucie.benesova@ardelin.example",
+    "languages": ["Czech", "English", "Slovak"],
+    "skills": [
+      { "skill": "presales.references", "level": 3 },
+      { "skill": "analysis.requirements", "level": 2 },
+      { "skill": "bid.management", "level": 1 }
+    ],
+    "allocationPct": 35,
+    "availableFrom": null,
+    "bio": "Keeps the Ardelin reference library and certificate register up to date. Arranges reference calls with clients and writes relevance statements for tenders."
+  },
+  {
+    "id": 12,
+    "name": "Tomáš Černý",
+    "role": "delivery_lead",
+    "roleTitle": "Delivery lead",
+    "team": "Delivery",
+    "location": "Prague",
+    "email": "tomas.cerny@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "delivery.leadership", "level": 3 },
+      { "skill": "delivery.risk", "level": 3 },
+      { "skill": "delivery.planning", "level": 2 }
+    ],
+    "allocationPct": 45,
+    "availableFrom": null,
+    "bio": "Head of delivery for the transport & logistics practice. Accountable executive on Danubia Freight and Silesia Retail. Chairs Ardelin's delivery risk reviews and sits on client steering committees."
+  },
+  {
+    "id": 13,
+    "name": "Michaela Šťastná",
+    "role": "bid_manager",
+    "roleTitle": "Bid manager",
+    "team": "Sales & Bids",
+    "location": "Brno",
+    "email": "michaela.stastna@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "bid.management", "level": 2 },
+      { "skill": "analysis.requirements", "level": 2 }
+    ],
+    "allocationPct": 90,
+    "availableFrom": null,
+    "bio": "Bid manager for public-sector and utilities tenders. Currently running two parallel bids for regional transport authorities."
+  },
+  {
+    "id": 14,
+    "name": "Jonas Keller",
+    "role": "presales_consultant",
+    "roleTitle": "Presales consultant (DACH)",
+    "team": "Sales & Bids",
+    "location": "Munich",
+    "email": "jonas.keller@ardelin.example",
+    "languages": ["German", "English"],
+    "skills": [
+      { "skill": "presales.references", "level": 2 },
+      { "skill": "analysis.requirements", "level": 2 },
+      { "skill": "cloud.azure", "level": 1 }
+    ],
+    "allocationPct": 55,
+    "availableFrom": null,
+    "bio": "Presales for German-speaking clients. Prepares solution demos and reference visits, mostly in transport and automotive."
+  },
+  {
+    "id": 15,
+    "name": "Radek Veselý",
+    "role": "delivery_lead",
+    "roleTitle": "Delivery lead",
+    "team": "Delivery",
+    "location": "Ostrava",
+    "email": "radek.vesely@ardelin.example",
+    "languages": ["Czech", "Polish", "English"],
+    "skills": [
+      { "skill": "delivery.leadership", "level": 2 },
+      { "skill": "delivery.risk", "level": 2 },
+      { "skill": "delivery.agile", "level": 2 }
+    ],
+    "allocationPct": 85,
+    "availableFrom": null,
+    "bio": "Runs the Ardelin delivery centre in Ostrava (32 engineers). Close to the Moravian-Silesian client base; leads support and run services after go-live."
+  },
+  {
+    "id": 16,
+    "name": "Daniel Fiala",
+    "role": "cloud_architect",
+    "roleTitle": "Cloud & DevOps architect",
+    "team": "Cloud Platform",
+    "location": "Brno",
+    "email": "daniel.fiala@ardelin.example",
+    "languages": ["Czech", "English"],
+    "skills": [
+      { "skill": "cloud.azure", "level": 2 },
+      { "skill": "cloud.aws", "level": 3 },
+      { "skill": "integration.api", "level": 2 },
+      { "skill": "delivery.support", "level": 3 }
+    ],
+    "allocationPct": 75,
+    "availableFrom": null,
+    "bio": "DevOps lead for managed services: monitoring, on-call, release automation. Built the 24/7 support runbooks used on Bohemia Pojišťovna and Danubia Freight."
+  }
+]

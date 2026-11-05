@@ -1,0 +1,197 @@
+[
+  {
+    "id": 1,
+    "type": "company_profile",
+    "title": "Ardelin company profile 2026",
+    "tags": [
+      "company_profile"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Tereza Nováková",
+    "content": "# Ardelin – company profile 2026\n\nArdelin is a Central European IT services company founded in Prague in 2009. We design, build and run business-critical digital platforms for logistics, transport, energy, retail and insurance clients. Ardelin employs **420 people** (of whom 360 are engineers and consultants) and had revenue of **EUR 48.6 million** in 2025. Ardelin is privately owned by its founders and management; there is no private-equity or vendor ownership.\n\n## Contracting entities\n\n| Entity | Registered office | Registration | Typical use |\n|---|---|---|---|\n| **Ardelin s.r.o.** | Karolinská 650/1, 186 00 Praha 8, Czech Republic | Company ID (IČO) 08745123, Municipal Court in Prague, C 318842 | Contracting entity for clients in the Czech Republic, Slovakia and Poland |\n| **Ardelin GmbH** | Leopoldstraße 112, 80804 München, Germany | HRB 271455, Amtsgericht München | Contracting entity for clients in Germany, Austria and Switzerland |\n| Ardelin Services s.r.o. | Vlněna 5, 602 00 Brno, Czech Republic | IČO 17432098 | Nearshore delivery centre (Brno, Ostrava); subcontractor to the two entities above, never contracts directly with clients |\n\nDelivery centres: Prague (190), Brno (110), Ostrava (32), Munich (88).\n\n## What we do\n- Customer and partner portals (B2B self-service, tracking, documents, claims)\n- Integration platforms: APIs, events, SAP integration (S/4HANA, ECC, EWM), carrier and EDI integration\n- Cloud platforms on Microsoft Azure (Microsoft Solutions Partner for Infrastructure and Digital & App Innovation) and AWS\n- Application management and 24/7 support services\n\n## Facts for proposals\n- 15+ years in transport & logistics; 23 logistics clients served since 2015\n- Certified to ISO/IEC 27001 (see certificate register)\n- Average client relationship: 6.5 years; 82 % of revenue from returning clients\n- Languages of delivery: Czech, Slovak, English, German, Polish\n\n## Standard win themes (adapt per bid)\n1. **Logistics know-how, not just IT** – we have built tracking portals and carrier integrations for forwarders like you.\n2. **One team from design to run** – the people who build the platform also support it; no hand-over to a separate support vendor.\n3. **Near you** – delivery centres in Brno and Ostrava, Czech-speaking team, same time zone.\n\nContact for bids: Tereza Nováková, Head of Bid Office, tereza.novakova@ardelin.example, +420 222 555 140."
+  },
+  {
+    "id": 2,
+    "type": "method",
+    "title": "Ardelin Delivery Framework (ADF) – overview",
+    "tags": [
+      "method"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Tomáš Černý",
+    "content": "# Ardelin Delivery Framework (ADF)\n\nADF is Ardelin's standard way of delivering projects. It is a **hybrid** model: the client gets fixed phases, milestones and acceptance gates; inside the Build phase the team works in two-week Scrum sprints.\n\n## Phases\n1. **Mobilise** – contract kick-off, team on-boarding, access to client systems and environments, project charter, communication plan, initial RAID log.\n2. **Discover & design** – requirements workshops, user journeys and UX prototypes, solution architecture, integration contracts (API specifications, message formats), backlog with acceptance criteria, release plan. Ends with the *Design Acceptance* gate.\n3. **Build** – incremental delivery in two-week sprints; a working increment is demonstrated to the client at the end of every sprint. Continuous integration, automated tests, security scans in the pipeline. Increments are grouped into releases.\n4. **Transition** – system integration test, user acceptance test (client-led, Ardelin supports), performance and penetration test, data migration, training, cut-over and go-live. Ends with the *Go-live* gate.\n5. **Run** – hypercare (typically 4 weeks), then application support according to the agreed service description.\n\n## Quality gates\n| Gate | Evidence |\n|---|---|\n| Design Acceptance | Signed architecture document, approved backlog, release plan |\n| Release Readiness | Test reports, no open severity 1/2 defects, security scan report |\n| Go-live | UAT sign-off, cut-over plan approved, support team trained |\n| Hypercare exit | Two weeks without severity 1 incidents, documentation handed over |\n\n## Roles\nDelivery lead (accountable executive), project manager, solution architect, business analyst, UX designer, developers, integration engineers, test engineers, DevOps engineer, security architect (part-time).\n\n## Notes for proposals\nPhase durations and team size are **project-specific** and must be planned by the project manager for each bid; ADF does not prescribe them. Reuse a plan from a comparable past project where one exists."
+  },
+  {
+    "id": 3,
+    "type": "method",
+    "title": "Project governance model",
+    "tags": [
+      "method"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Tomáš Černý",
+    "content": "# Ardelin project governance model\n\n## Bodies\n| Body | Members | Frequency | Purpose |\n|---|---|---|---|\n| Steering committee | Client sponsor, client IT lead, Ardelin delivery lead, Ardelin project manager | Monthly, plus ad hoc at every gate | Scope, budget, milestone decisions, escalations |\n| Project board | Client project manager, Ardelin project manager, solution architect | Weekly | Progress, RAID log, change requests, dependencies |\n| Sprint review | Product owner, key users, Ardelin team | Every two weeks | Demo of the increment, backlog priorities |\n| Design authority | Client enterprise architect, Ardelin solution architect, security architect | Bi-weekly during Discover & Build | Architecture and security decisions |\n\n## Reporting\n- Weekly status report (RAG status, progress against milestones, top risks, decisions needed)\n- Monthly steering report incl. budget burn and earned value for fixed-price work\n- RAID log (risks, assumptions, issues, dependencies) shared with the client in the project workspace\n\n## Escalation\n1. Project managers (resolve within 3 working days)\n2. Delivery lead and client IT lead (5 working days)\n3. Steering committee (next meeting or extraordinary meeting within 10 working days)\n\n## Change control\nAll changes to scope, timeline or price go through a written change request with impact assessment (effort, cost, schedule, risk) and are approved by the project board; changes above EUR 25,000 or affecting a milestone need steering committee approval."
+  },
+  {
+    "id": 4,
+    "type": "terms",
+    "title": "Ardelin standard terms and conditions for IT services (v4.2)",
+    "tags": [
+      "terms"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Eva Marková",
+    "content": "# Ardelin standard terms and conditions for IT services – version 4.2 (January 2026)\n\nThese are the positions Ardelin offers by default. Any deviation requested by a client must be listed in the proposal's Legal remarks and approved according to the negotiation playbook.\n\n| # | Topic | Ardelin standard position |\n|---|---|---|\n| 1 | **Liability cap** | Total aggregate liability of Ardelin is limited to **100 % of the total contract value** (for managed services: fees paid in the preceding 12 months). Excluded: indirect and consequential damages, lost profit, loss of data beyond the cost of restoring from the last backup. The cap does not apply to wilful misconduct, gross negligence or personal injury. |\n| 2 | **Payment terms** | Invoices are payable within **30 days** of the invoice date. Fixed-price work is invoiced on milestones; time & material monthly in arrears; support fees monthly in advance. Late payment interest per applicable law. |\n| 3 | **Intellectual property** | **Pre-existing Ardelin components** (frameworks, libraries, accelerators, tools, know-how) **remain the property of Ardelin**; the client receives a non-exclusive, perpetual, royalty-free licence to use them as part of the delivered solution. Deliverables created specifically for the client transfer to the client upon full payment. Open-source components remain under their licences. |\n| 4 | **Warranty** | 3 months from acceptance: Ardelin fixes defects in its deliverables free of charge. |\n| 5 | **Service credits** | SLA credits are the sole remedy for service-level breaches and are capped at **10 % of the monthly support fee**. No contractual penalties for delays caused by the client or third parties. |\n| 6 | **Acceptance** | Deemed accepted 10 working days after delivery unless the client reports a severity 1 or 2 defect. |\n| 7 | **Data protection** | Ardelin acts as processor; Ardelin's standard data processing agreement (DPA) based on Art. 28 GDPR is attached; processing in the EU/EEA only; sub-processors listed in the DPA. |\n| 8 | **Termination** | For convenience by either party with 3 months' notice; work performed until termination is paid. |\n| 9 | **Governing law and disputes** | **Czech law**; disputes are decided by the courts of **Prague** (for Ardelin GmbH contracts: German law, courts of Munich). |\n| 10 | **Offer validity** | Proposals are valid for **90 days** from submission. |\n| 11 | **Insurance** | Professional indemnity insurance of EUR 10 million per claim and in aggregate per year. |"
+  },
+  {
+    "id": 5,
+    "type": "terms",
+    "title": "Contract negotiation playbook – approved fallback positions",
+    "tags": [
+      "terms"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Eva Marková",
+    "content": "# Contract negotiation playbook (internal)\n\nUse this when a client's contract terms deviate from the Ardelin standard terms (v4.2). Every deviation must appear in the Legal remarks section with our position.\n\n| Topic | Acceptable without approval | Fallback – needs approval | Never accept |\n|---|---|---|---|\n| Liability | Cap 100 % of contract value | Up to 150 % of contract value, or a fixed amount up to EUR 3 m (Legal + CFO) | Unlimited liability; liability for indirect damages and lost profit |\n| Payment | 30 days | Up to 45 days (CFO); 60 days only with a 2 % price uplift (CFO + CEO) | Payment only after final acceptance of the whole project |\n| IP | Standard clause | Exclusive rights to client-specific deliverables from delivery (not from payment) | Transfer of pre-existing Ardelin components or tools |\n| Penalties / SLA credits | Credits capped at 10 % of monthly fee | Credits up to 15 % of monthly fee; delay penalties up to 0.1 % of milestone value per day, capped at 5 % of contract value (Legal + delivery lead) | Uncapped penalties; penalties for delays caused by the client |\n| Governing law | Czech or German law | Austrian or Slovak law (Legal) | Law outside the EU |\n| Venue | Courts of Prague / Munich | Any court in CZ/DE/AT; arbitration at the Arbitration Court attached to the Czech Chamber of Commerce | – |\n| DPA | Ardelin DPA | Client DPA after review (Legal + security architect) | Unlimited liability for data protection breaches |\n\nInsurance check: liability above EUR 10 m exceeds our professional indemnity cover and needs a quote from the broker before submission."
+  },
+  {
+    "id": 6,
+    "type": "rate_card",
+    "title": "Ardelin rate card 2026/27 (EUR)",
+    "tags": [
+      "rate_card"
+    ],
+    "validUntil": "2027-06-30",
+    "approved": true,
+    "owner": "Ondřej Král",
+    "content": "# Ardelin rate card 2026/27\n\nDay rates in EUR, excluding VAT. One person-day (MD) = 8 hours. Valid for offers submitted until 30 June 2027 and for work delivered until 31 December 2027; afterwards rates are indexed annually by the Czech CPI, at most 5 %.\n\n| Role | Day rate (EUR) |\n|---|---|\n| Delivery lead | 1,150 |\n| Solution architect | 1,100 |\n| Security architect | 1,100 |\n| Cloud architect | 1,050 |\n| Project manager | 950 |\n| Integration engineer | 860 |\n| Senior developer | 820 |\n| DevOps engineer | 800 |\n| Business analyst | 780 |\n| UX/UI designer | 750 |\n| Developer | 690 |\n| Support engineer (L2/L3) | 650 |\n| Test engineer | 620 |\n\n## Pricing rules\n- **Volume discount** on implementation effort: 4 % from 500 MD, 7 % from 1,000 MD.\n- **Fixed price**: effort × rates, minus volume discount, plus a **risk premium of 8–12 %** (default 10 %) agreed with the commercial controller.\n- **Support / managed service**: monthly fee = planned monthly effort × rates; no volume discount.\n- Travel inside the Czech Republic is included; other travel is charged at cost.\n- Cloud consumption (Azure, AWS) is paid by the client directly or passed through at cost.\n- Minimum gross margin 28 %; offers above EUR 250,000 need CFO sign-off."
+  },
+  {
+    "id": 7,
+    "type": "certificate",
+    "title": "ISO/IEC 27001:2022 certificate – Ardelin s.r.o. and Ardelin GmbH",
+    "tags": [
+      "certificate",
+      "security"
+    ],
+    "validUntil": "2028-03-14",
+    "approved": true,
+    "owner": "Petr Horák",
+    "content": "# ISO/IEC 27001:2022 certificate\n\n- **Certificate no.:** ISMS-CZ-21-4471\n- **Certified organisation:** Ardelin s.r.o. (Praha), including Ardelin GmbH (München) and Ardelin Services s.r.o. (Brno, Ostrava)\n- **Scope:** Design, development, integration, hosting operations and support of software solutions and IT services for business clients, including the management of client data in delivery and support.\n- **Statement of applicability:** version 7, 12 February 2025\n- **Certification body:** CertiNord Assessment s.r.o. (accredited by ČIA)\n- **Initial certification:** 15 March 2019; **recertification:** 15 March 2025\n- **Valid until:** 14 March 2028 (subject to annual surveillance audits; last surveillance audit passed 4 March 2026 without major findings)"
+  },
+  {
+    "id": 8,
+    "type": "certificate",
+    "title": "ISO 9001:2015 certificate – Ardelin s.r.o.",
+    "tags": [
+      "certificate"
+    ],
+    "validUntil": "2026-06-30",
+    "approved": true,
+    "owner": "Lucie Benešová",
+    "content": "# ISO 9001:2015 certificate\n\n- **Certificate no.:** QMS-CZ-17-2093\n- **Certified organisation:** Ardelin s.r.o., Praha\n- **Scope:** Development, implementation and support of software and IT services.\n- **Certification body:** CertiNord Assessment s.r.o.\n- **Issued:** 1 July 2023\n- **Valid until:** 30 June 2026\n\nNote from the certificate register: the recertification audit planned for May 2026 was postponed. As of the last register update the renewed certificate has **not** been received. Check with the quality manager before quoting this certificate in a bid."
+  },
+  {
+    "id": 9,
+    "type": "method",
+    "title": "Ardelin Information Security Standard for delivered solutions (v3.1)",
+    "tags": [
+      "security"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Petr Horák",
+    "content": "# Ardelin Information Security Standard for delivered solutions – v3.1\n\nApplies to all solutions Ardelin builds or operates for clients. Part of the ISO/IEC 27001 ISMS.\n\n## Identity and access\n- **Single sign-on:** the supported and approved identity provider for Ardelin-delivered solutions is **Okta** (Okta Workforce Identity for employees, Okta Customer Identity for external users), using OpenID Connect or SAML 2.0. Ardelin has a reference integration, hardened configuration and runbooks for Okta only.\n- Any other identity provider requires a written **exception approved by the security architect** before it is offered to a client.\n- Multi-factor authentication is mandatory for administrative access and for all users with access to personal data.\n- Role-based access control; privileged access through just-in-time elevation; quarterly access reviews.\n\n## Data protection\n- Encryption in transit (TLS 1.2+) and at rest (platform-managed or customer-managed keys).\n- Secrets in a managed key vault; no secrets in source code or pipelines.\n- Personal data processed and stored only in EU/EEA data centres.\n- Logs containing personal data retained for at most 90 days unless the client requires otherwise.\n\n## Secure development\n- Threat model during design; OWASP ASVS level 2 as the baseline.\n- Static analysis, dependency scanning and container scanning in every pipeline; builds fail on critical findings.\n- Independent penetration test before every major go-live and at least annually in operation.\n\n## Operations\n- Centralised logging and monitoring, security alerts forwarded to the Ardelin SOC (business hours) or the client SOC (24/7).\n- Security incidents notified to the client within 24 hours of detection (GDPR breaches without undue delay, at the latest within 24 hours).\n- Backups daily, retained 35 days, restore tested quarterly."
+  },
+  {
+    "id": 10,
+    "type": "method",
+    "title": "Reference architecture: customer portal and integration platform on Azure",
+    "tags": [
+      "architecture"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Martin Dvořák",
+    "content": "# Reference architecture – customer portal and integration platform on Microsoft Azure\n\nUsed on Danubia Freight (portal) and Alpenland Spedition (integration hub). Starting point for new portal bids.\n\n## Building blocks\n| Layer | Components |\n|---|---|\n| Edge | Azure Front Door with WAF, custom domains, TLS certificates in Key Vault |\n| Portal front end | React single-page app, responsive, WCAG 2.1 AA, i18n (CZ/EN/DE/PL) |\n| Portal back end | .NET 8 APIs on Azure App Service (zone-redundant, autoscale) |\n| Integration | Azure API Management (external and internal APIs), Azure Service Bus (commands), Azure Event Grid (events), Azure Functions / Logic Apps for adapters |\n| SAP integration | S/4HANA OData services or IDoc via the SAP connector of Logic Apps; on-premises data gateway or ExpressRoute/VPN to the client network |\n| Carrier integration | One adapter per carrier API, canonical shipment-event model, retries and dead-letter handling |\n| Data | Azure SQL Database (business data), Azure Blob Storage (documents, POD scans), Azure Cache for Redis |\n| Observability | Application Insights, Log Analytics, Azure Monitor alerts, dashboards per business process |\n| Delivery | Azure DevOps or GitHub Actions, infrastructure as code (Bicep/Terraform), three environments (test, acceptance, production) |\n\n## Non-functional baseline\n- Availability target **99.9 %** for the portal (zone-redundant App Service and SQL); RPO 15 minutes, RTO 4 hours with geo-replication to a paired region.\n- Regions: **West Europe** primary, **North Europe** for disaster recovery (alternatively Germany West Central / Germany North when data must stay in Germany).\n- Performance: p95 page load under 2 seconds and API response under 500 ms at 500 concurrent users (measured on Danubia Freight).\n- Scalability by App Service autoscale and Service Bus partitioning.\n\n## Identity\nThe blueprint integrates with **Okta** through OpenID Connect (see the Information Security Standard). Other identity providers are not part of the blueprint."
+  },
+  {
+    "id": 11,
+    "type": "reference",
+    "title": "Reference: Danubia Freight – track & trace customer portal",
+    "tags": [
+      "reference"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Lucie Benešová",
+    "content": "# Reference – Danubia Freight GmbH: track & trace customer portal (2023–2024, in support since)\n\n**Client:** Danubia Freight GmbH, Vienna – road and rail freight forwarder, 1,900 employees.\n**Contracting entity:** Ardelin s.r.o. **Contract value:** EUR 1.4 million implementation + annual support.\n**Reference contact:** Head of Digital Services (contact via Ardelin bid office; client agreed to reference calls).\n\n**Challenge.** 2,300 business customers called or e-mailed the service centre to ask where their shipments were. Status data was spread across SAP, the telematics platform and partner carriers.\n\n**Solution.** A customer portal on Azure with real-time shipment tracking, ETA based on telematics, proof-of-delivery download, invoices from SAP S/4HANA, claims, and user management for customer administrators. APIs published through Azure API Management for customers who integrate directly.\n\n**Results.**\n- 71 % fewer tracking calls to the service centre within 6 months\n- 99.92 % availability in the first year of operation\n- Go-live on the date agreed in the contract\n\n**Relevance for logistics portal bids:** same business process (shipment tracking for B2B customers), same SAP S/4HANA integration pattern, same Azure stack, the team continues to support it."
+  },
+  {
+    "id": 12,
+    "type": "reference",
+    "title": "Reference: Alpenland Spedition – carrier integration hub",
+    "tags": [
+      "reference"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Jonas Keller",
+    "content": "# Reference – Alpenland Spedition AG: carrier integration hub (2024–2025)\n\n**Client:** Alpenland Spedition AG, Munich – European forwarder. **Contracting entity:** Ardelin GmbH.\n\n**Challenge.** Each new carrier took about 10 weeks to connect; status messages arrived in a dozen formats.\n\n**Solution.** An integration hub on Azure Integration Services: one adapter per carrier (REST/JSON, EDIFACT IFTSTA, SFTP), a canonical shipment-event model, API Management for internal and partner consumers, monitoring and replay of failed messages.\n\n**Results.**\n- 14 carriers connected; onboarding of a new carrier down to 3 weeks\n- About 1.8 million status events processed per day\n- Zero message loss since go-live (May 2025)\n\n**Relevance:** carrier API integration, event-driven status updates, Azure API Management – directly comparable to integrating a carrier API into a customer portal."
+  },
+  {
+    "id": 13,
+    "type": "reference",
+    "title": "Reference: Silesia Retail Group – SAP event streaming platform",
+    "tags": [
+      "reference"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Lucie Benešová",
+    "content": "# Reference – Silesia Retail Group a.s.: SAP event streaming platform (2021–2022)\n\n**Client:** Silesia Retail Group a.s., Katowice/Ostrava – retail and distribution, 6 distribution centres. **Contracting entity:** Ardelin s.r.o.\n\n**Challenge.** Stock and order data from SAP ECC and SAP EWM reached downstream systems only in nightly batches.\n\n**Solution.** Near-real-time event platform: IDoc and EWM events captured, transformed and published on Azure Event Hubs, with replay, monitoring and an event catalogue for consuming teams.\n\n**Results.**\n- Stock visibility latency cut from 24 hours to under 2 minutes\n- Platform reused by the client for three further integrations\n\n**Relevance:** proven SAP integration (IDoc, EWM) and event-driven architecture on Azure in the Czech/Polish market."
+  },
+  {
+    "id": 14,
+    "type": "template",
+    "title": "Standard assumptions and exclusions catalogue",
+    "tags": [
+      "assumptions",
+      "terms"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Tomáš Černý",
+    "content": "# Standard assumptions and exclusions catalogue\n\nPick the items that apply; every assumption in a proposal must be traceable to the RFP or to an unanswered clarification question.\n\n## Standard assumptions\n- A1. The client nominates a product owner with decision authority, available at least 50 % of the time during Discover and Build.\n- A2. The client provides access to all required systems, test environments and test data within 10 working days of kick-off.\n- A3. Client-side system owners (e.g. SAP, network, identity) are available for integration work as planned; interface changes on the client side are made by the client or its vendors.\n- A4. Third-party APIs (e.g. carriers) are documented, have a test environment and are available for integration testing.\n- A5. The client performs user acceptance testing within the agreed windows (typically 3 weeks per release) and provides key users for it.\n- A6. Feedback on deliverables is given within 5 working days.\n- A7. Work is performed remotely from Ardelin delivery centres, with on-site presence for workshops and key meetings.\n- A8. Cloud subscription, licences for client-owned products (e.g. SAP, identity provider) and cloud consumption are provided and paid by the client.\n\n## Standard exclusions\n- E1. Changes to the client's SAP system or other back-end systems beyond exposing agreed interfaces.\n- E2. Data cleansing of the client's master data.\n- E3. Hardware, network equipment and end-user devices.\n- E4. 24/7 support unless explicitly priced; standard support is business hours (Mon–Fri 8:00–18:00 CET).\n- E5. Translation of content into languages other than those agreed.\n- E6. Migration of historical data older than 24 months unless explicitly in scope.\n\n## Client obligations (typical)\nProduct owner and key users; access and accounts; SAP and network team support; carrier contracts and API credentials; UAT execution and sign-off; hosting subscription and identity provider configuration on the client side."
+  },
+  {
+    "id": 15,
+    "type": "template",
+    "title": "Delivery risk catalogue",
+    "tags": [
+      "risk"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Tomáš Černý",
+    "content": "# Delivery risk catalogue\n\nTypical risks on portal and integration projects, with proven mitigations. Owner = role responsible on the Ardelin side unless stated.\n\n| # | Risk | Type | Likelihood | Impact | Mitigation | Typical owner |\n|---|---|---|---|---|---|---|\n| R1 | Client back-end (SAP) interfaces not ready or changed late | Delivery | High | High | Agree interface contracts in Discover; mock services; integration milestones in the plan; client dependency tracked in RAID | Solution architect |\n| R2 | Third-party / carrier API unstable or poorly documented | Technical | Medium | High | Early technical spike; adapter with retries and dead-letter queue; escalation path to carrier via client | Integration engineer |\n| R3 | Unclear or growing scope | Delivery | High | Medium | Prioritised backlog, MoSCoW, change control, fixed scope per release | Project manager |\n| R4 | Aggressive go-live date | Delivery | Medium | High | Phased go-live (MVP first), buffer before go-live, early UAT | Project manager |\n| R5 | Key users not available for UAT | Delivery | Medium | Medium | UAT windows agreed at kick-off; training before UAT | Client project manager |\n| R6 | Identity provider integration more complex than expected | Technical | Medium | Medium | Early proof of concept with the client IdP; security architect in Design authority | Security architect |\n| R7 | Performance under peak load | Technical | Low | High | Load tests from the second release; autoscale; performance budget per page | Cloud architect |\n| R8 | Contract terms with high liability or uncapped penalties | Commercial | Medium | High | Legal review before submission; negotiate cap; insurance check | Legal counsel |\n| R9 | Long payment terms affecting cash flow | Commercial | Medium | Medium | Milestone invoicing, price uplift for >45 days | Commercial controller |\n| R10 | Key expert unavailable | Delivery | Medium | Medium | Named backup for each key role; knowledge sharing in pairs | Delivery lead |\n| R11 | GDPR / data residency requirements change during the project | Commercial | Low | Medium | Region choice confirmed in Design Acceptance; DPA agreed before go-live | Security architect |"
+  },
+  {
+    "id": 16,
+    "type": "method",
+    "title": "Application support service description (standard SLA)",
+    "tags": [
+      "method",
+      "terms"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Radek Veselý",
+    "content": "# Ardelin application support – standard service description\n\n## Service hours\n- Standard: business hours Mon–Fri 8:00–18:00 CET (excluding Czech public holidays)\n- Optional: extended 7:00–22:00 on all days, or 24/7 for severity 1 incidents (priced separately)\n\n## Service levels\n| Severity | Definition | Response | Workaround target | Resolution target |\n|---|---|---|---|---|\n| 1 – Critical | Production down or unusable for most users | 30 min | 4 h | 1 business day |\n| 2 – High | Key function impaired, no workaround | 2 h | 1 business day | 5 business days |\n| 3 – Medium | Function impaired, workaround exists | 1 business day | – | next release |\n| 4 – Low | Cosmetic, question | 2 business days | – | backlog |\n\n- Availability of the application (Ardelin-managed components): **99.5 %** per month in standard support, **99.9 %** with zone-redundant hosting and extended support.\n- Monthly service report with incidents, availability, trends and improvement proposals.\n- Included in the monthly fee: incident and problem management, minor changes up to the agreed capacity, security patching, quarterly dependency updates.\n- Service credits per the Ardelin standard terms (max. 10 % of the monthly fee)."
+  }
+]

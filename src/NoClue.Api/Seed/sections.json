@@ -1,0 +1,157 @@
+[
+  {
+    "key": "cover-letter", "number": "–", "order": 0, "title": "Cover letter",
+    "content": "1 page, win themes, contact", "sourceInProcess": "draft", "filledBy": "Agent → owner",
+    "fillMode": "generated", "ownerRole": "bid_manager", "requiredSkills": ["bid.management"],
+    "knowledgeTags": ["company_profile"],
+    "dependsOn": ["understanding", "solution", "delivery", "team", "references", "commercial"],
+    "checklist": [
+      { "key": "addressee", "text": "Addressee and RFP reference", "weight": 1 },
+      { "key": "win-themes", "text": "Three win themes", "weight": 2 },
+      { "key": "commitment", "text": "Commitment statement", "weight": 1 },
+      { "key": "contact", "text": "Our contact person", "weight": 1 }
+    ]
+  },
+  {
+    "key": "executive-summary", "number": "1", "order": 1, "title": "Executive summary",
+    "content": "Client goal, our answer, 3 win themes, key figures", "sourceInProcess": "draft, figures from pricing", "filledBy": "Agent → owner",
+    "fillMode": "generated", "ownerRole": "bid_manager", "requiredSkills": ["bid.management"],
+    "knowledgeTags": ["company_profile"],
+    "dependsOn": ["understanding", "solution", "delivery", "commercial"],
+    "checklist": [
+      { "key": "client-goal", "text": "Client goal in their words", "weight": 2 },
+      { "key": "our-answer", "text": "Our answer in two sentences", "weight": 2 },
+      { "key": "win-themes", "text": "Three win themes", "weight": 2 },
+      { "key": "key-figures", "text": "Key figures: total price, duration, team size", "weight": 2 },
+      { "key": "why-us", "text": "Why us: proof from references", "weight": 1 }
+    ]
+  },
+  {
+    "key": "understanding", "number": "2", "order": 2, "title": "Understanding of requirements",
+    "content": "Situation, objectives, scope as we understand it", "sourceInProcess": "analysis + client Q&A answers", "filledBy": "Agent",
+    "fillMode": "generated", "ownerRole": "bid_manager", "requiredSkills": ["analysis.requirements"],
+    "knowledgeTags": [],
+    "dependsOn": [],
+    "checklist": [
+      { "key": "situation", "text": "Client situation today", "weight": 1 },
+      { "key": "objectives", "text": "Client objectives", "weight": 2 },
+      { "key": "scope", "text": "Scope as we understand it", "weight": 2 },
+      { "key": "constraints", "text": "Constraints: deadlines, budget, regulation", "weight": 1 },
+      { "key": "open-questions", "text": "Clarification questions for the client", "weight": 1 }
+    ]
+  },
+  {
+    "key": "solution", "number": "3", "order": 3, "title": "Proposed solution",
+    "content": "Scope, components, mapped to requirements", "sourceInProcess": "contributions", "filledBy": "Experts, agent drafts",
+    "fillMode": "contributed", "ownerRole": "solution_architect", "requiredSkills": ["architecture.solution", "cloud.azure", "integration.api"],
+    "knowledgeTags": ["method", "reference", "security", "architecture"],
+    "dependsOn": ["understanding"],
+    "checklist": [
+      { "key": "overview", "text": "Solution overview", "weight": 2 },
+      { "key": "components", "text": "Components and technologies", "weight": 2 },
+      { "key": "requirement-mapping", "text": "Mapping of components to requirements", "weight": 2 },
+      { "key": "integration", "text": "Integration with client systems", "weight": 1 },
+      { "key": "security-identity", "text": "Security and identity (SSO)", "weight": 1 },
+      { "key": "non-functional", "text": "Performance, availability, operations", "weight": 1 }
+    ]
+  },
+  {
+    "key": "delivery", "number": "4", "order": 4, "title": "Delivery approach & timeline",
+    "content": "Phases, milestones, client dependencies", "sourceInProcess": "contributions (PM)", "filledBy": "Expert",
+    "fillMode": "contributed", "ownerRole": "project_manager", "requiredSkills": ["delivery.planning", "delivery.agile"],
+    "knowledgeTags": ["method"],
+    "dependsOn": ["solution"],
+    "checklist": [
+      { "key": "phases-milestones", "text": "Phases and milestones", "weight": 2 },
+      { "key": "timeline", "text": "Timeline against the client deadline", "weight": 2 },
+      { "key": "client-dependencies", "text": "Client dependencies", "weight": 1 },
+      { "key": "governance", "text": "Governance and reporting", "weight": 1 },
+      { "key": "resource-plan", "text": "Resource plan: roles and effort per phase", "weight": 2 },
+      { "key": "reusable-plan", "text": "Reusable plan from a past project", "weight": 1 }
+    ]
+  },
+  {
+    "key": "team", "number": "5", "order": 5, "title": "Team & organisation",
+    "content": "Ardelin entity, named experts, roles, governance", "sourceInProcess": "reference match + routing", "filledBy": "Deterministic + expert",
+    "fillMode": "computed", "ownerRole": "delivery_lead", "requiredSkills": ["delivery.leadership"],
+    "knowledgeTags": ["company_profile"],
+    "dependsOn": ["delivery"],
+    "checklist": [
+      { "key": "contracting-entity", "text": "Contracting Ardelin entity", "weight": 1 },
+      { "key": "named-experts", "text": "Named experts with roles", "weight": 2 },
+      { "key": "responsibilities", "text": "Roles and responsibilities", "weight": 1 },
+      { "key": "governance-structure", "text": "Governance structure", "weight": 1 },
+      { "key": "availability", "text": "Availability of named experts confirmed", "weight": 1 }
+    ]
+  },
+  {
+    "key": "references", "number": "6", "order": 6, "title": "References & credentials",
+    "content": "Matching references with relevance statement", "sourceInProcess": "reference match", "filledBy": "Agent, verified by expert",
+    "fillMode": "generated", "ownerRole": "presales_consultant", "requiredSkills": ["presales.references"],
+    "knowledgeTags": ["reference", "certificate"],
+    "dependsOn": [],
+    "checklist": [
+      { "key": "reference-1", "text": "First matching reference", "weight": 1 },
+      { "key": "reference-2", "text": "Second matching reference", "weight": 1 },
+      { "key": "reference-3", "text": "Third matching reference", "weight": 1 },
+      { "key": "relevance", "text": "Relevance statement for each reference", "weight": 1 },
+      { "key": "certifications", "text": "Valid certifications", "weight": 1 }
+    ]
+  },
+  {
+    "key": "commercial", "number": "7", "order": 7, "title": "Commercial offer",
+    "content": "Pricing model, total, payment terms, validity", "sourceInProcess": "pricing (sum)", "filledBy": "Deterministic, approved by owner",
+    "fillMode": "computed", "ownerRole": "commercial_controller", "requiredSkills": ["commercial.pricing"],
+    "knowledgeTags": ["rate_card", "terms"],
+    "dependsOn": ["delivery"],
+    "checklist": [
+      { "key": "pricing-model", "text": "Pricing model", "weight": 1 },
+      { "key": "effort", "text": "Effort estimate per role", "weight": 2 },
+      { "key": "total", "text": "Total price", "weight": 2 },
+      { "key": "payment-terms", "text": "Payment terms", "weight": 1 },
+      { "key": "validity", "text": "Offer validity", "weight": 1 }
+    ]
+  },
+  {
+    "key": "assumptions", "number": "8", "order": 8, "title": "Assumptions & exclusions",
+    "content": "What's in and out of scope, client obligations", "sourceInProcess": "contributions + Q&A", "filledBy": "Experts",
+    "fillMode": "contributed", "ownerRole": "project_manager", "requiredSkills": ["delivery.planning"],
+    "knowledgeTags": ["method", "terms", "assumptions"],
+    "dependsOn": ["solution", "delivery"],
+    "checklist": [
+      { "key": "in-scope", "text": "What is in scope", "weight": 1 },
+      { "key": "out-of-scope", "text": "What is out of scope", "weight": 2 },
+      { "key": "client-obligations", "text": "Client obligations", "weight": 2 },
+      { "key": "open-question-assumptions", "text": "Assumptions for unanswered client questions", "weight": 1 }
+    ]
+  },
+  {
+    "key": "risks", "number": "9", "order": 9, "title": "Risks & mitigation",
+    "content": "Top risks with countermeasures", "sourceInProcess": "analysis + review", "filledBy": "Agent → expert",
+    "fillMode": "generated", "ownerRole": "delivery_lead", "requiredSkills": ["delivery.risk"],
+    "knowledgeTags": ["risk", "method"],
+    "dependsOn": ["solution", "delivery"],
+    "checklist": [
+      { "key": "delivery-risks", "text": "Delivery risks", "weight": 1 },
+      { "key": "technical-risks", "text": "Technical risks", "weight": 1 },
+      { "key": "commercial-risks", "text": "Commercial and contractual risks", "weight": 1 },
+      { "key": "mitigations", "text": "Countermeasure for each risk", "weight": 2 },
+      { "key": "risk-owners", "text": "Owner for each risk", "weight": 1 }
+    ]
+  },
+  {
+    "key": "legal", "number": "10", "order": 10, "title": "Legal remarks",
+    "content": "Deviations from client T&Cs", "sourceInProcess": "contributions (legal)", "filledBy": "Legal expert",
+    "fillMode": "contributed", "ownerRole": "legal_counsel", "requiredSkills": ["legal.contracts"],
+    "knowledgeTags": ["terms"],
+    "dependsOn": [],
+    "checklist": [
+      { "key": "liability", "text": "Liability and its cap", "weight": 2 },
+      { "key": "ip-rights", "text": "Intellectual property rights", "weight": 1 },
+      { "key": "payment-deviation", "text": "Deviations in payment terms", "weight": 1 },
+      { "key": "penalties", "text": "Penalties and SLA credits", "weight": 1 },
+      { "key": "data-protection", "text": "Data protection (GDPR, DPA)", "weight": 1 },
+      { "key": "governing-law", "text": "Governing law and disputes", "weight": 1 }
+    ]
+  }
+]

@@ -1,0 +1,295 @@
+// Mirrors src/NoClue.Api/Data/Entities.cs (camelCase JSON) and the view shapes in docs/api.md.
+
+export type ItemState = 'missing' | 'drafted' | 'sourced' | 'approved'
+export type FillMode = 'generated' | 'contributed' | 'computed'
+export type SectionStatus = 'pending' | 'drafting' | 'needs_expert' | 'ready_for_review' | 'approved' | 'failed'
+export type ProjectStatus = 'new' | 'analyzing' | 'analyzed' | 'failed'
+export type EventKind = 'info' | 'tool' | 'result' | 'error'
+
+/** DateOnly → "YYYY-MM-DD" */
+export type DateOnly = string
+/** DateTime → ISO 8601 */
+export type DateTime = string
+
+// ---------- Knowledge base ----------
+
+export interface ExpertSkill {
+  skill: string
+  level: number // 1-3
+}
+
+export interface Expert {
+  id: number
+  name: string
+  role: string
+  roleTitle: string
+  team: string
+  location: string
+  email: string
+  languages: string[]
+  skills: ExpertSkill[]
+  allocationPct: number
+  availableFrom: DateOnly | null
+  bio: string
+}
+
+export interface KbProject {
+  id: number
+  name: string
+  customer: string
+  industry: string
+  year: number
+  summary: string
+  technologies: string[]
+  expertIds: number[]
+  outcome: string
+  referenceApproved: boolean
+}
+
+export interface KbDocument {
+  id: number
+  type: string // reference | terms | certificate | method | company_profile | rate_card | template
+  title: string
+  content: string
+  tags: string[]
+  validUntil: DateOnly | null
+  approved: boolean
+  owner: string
+}
+
+export interface ChecklistItem {
+  key: string
+  text: string
+  weight: number
+}
+
+export interface SectionConfig {
+  key: string
+  number: string
+  order: number
+  title: string
+  content: string
+  sourceInProcess: string
+  filledBy: string
+  fillMode: FillMode
+  ownerRole: string
+  requiredSkills: string[]
+  knowledgeTags: string[]
+  checklist: ChecklistItem[]
+  dependsOn: string[]
+}
+
+// ---------- Project ----------
+
+export interface Project {
+  id: number
+  name: string
+  customer: string
+  deadline: DateOnly | null
+  ownerName: string
+  status: ProjectStatus
+  error: string | null
+  createdAt: DateTime
+  analyzedAt: DateTime | null
+}
+
+export interface SourceRef {
+  kind: string // rfp | kb_document | kb_project | material | expert
+  ref: string
+  quote: string | null
+}
+
+export interface SectionItem {
+  key: string
+  text: string
+  weight: number
+  state: ItemState
+  note: string | null
+  sources: SourceRef[]
+}
+
+export interface SectionQuestion {
+  id: string
+  text: string
+  itemKey: string | null
+  status: 'open' | 'answered'
+  answer: string | null
+  /** Who should answer (playbook contributor); null/missing = the section owner */
+  assigneeExpertId?: number | null
+  assigneeReason?: string | null
+}
+
+export interface Section {
+  id: number
+  projectId: number
+  configKey: string
+  number: string
+  order: number
+  title: string
+  fillMode: FillMode
+  ownerExpertId: number | null
+  ownerReason: string | null
+  backupExpertIds: number[]
+  status: SectionStatus
+  readinessPct: number
+  items: SectionItem[]
+  content: string
+  questions: SectionQuestion[]
+  version: number
+  updatedAt: DateTime
+}
+
+export interface ItemUpdate {
+  key: string
+  state: ItemState | string
+  note: string | null
+  sources: SourceRef[]
+}
+
+export interface SectionPatch {
+  id: number
+  sectionId: number
+  baseVersion: number
+  summary: string
+  newContent: string | null
+  itemUpdates: ItemUpdate[]
+  status: 'proposed' | 'accepted' | 'rejected'
+  createdAt: DateTime
+  decidedBy: string | null
+  decidedAt: DateTime | null
+}
+
+export interface ChatMessage {
+  id: number
+  sectionId: number
+  role: 'user' | 'assistant'
+  author: string
+  content: string
+  patchId: number | null
+  createdAt: DateTime
+}
+
+export interface TaskItem {
+  id: number
+  projectId: number
+  sectionId: number
+  expertId: number
+  title: string
+  description: string
+  status: 'open' | 'done'
+  dueDate: DateOnly | null
+  createdAt: DateTime
+}
+
+export interface AgentEvent {
+  id: number
+  projectId: number
+  sectionId: number | null
+  kind: EventKind
+  message: string
+  createdAt: DateTime
+}
+
+// ---------- View shapes ----------
+
+export interface FileSummary {
+  id: number
+  projectId: number
+  sectionId: number | null
+  kind: 'rfp' | 'material'
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  pageCount: number
+  textLength: number
+  uploadedBy: string
+  createdAt: DateTime
+}
+
+export interface ProjectDetail {
+  project: Project
+  files: FileSummary[]
+  sections: Section[]
+  tasks: TaskItem[]
+}
+
+export interface SectionDetail {
+  section: Section
+  config: SectionConfig
+  owner: Expert | null
+  backups: Expert[]
+  patches: SectionPatch[]
+  messages: ChatMessage[]
+  materials: FileSummary[]
+}
+
+export interface TaskView {
+  task: TaskItem
+  projectName: string
+  sectionTitle: string
+  expertName: string
+}
+
+export interface ChatResult {
+  messages: ChatMessage[]
+  patch: SectionPatch | null
+}
+
+export interface NewProject {
+  name: string
+  customer: string
+  deadline?: DateOnly | null
+  ownerName: string
+}
+
+export interface LlmPing {
+  ok: boolean
+  model: string
+  reply: string
+  ms: number
+}
+
+// ---------- Playbooks (src/NoClue.Api/Data/Playbooks.cs) ----------
+
+export interface RoutingRule {
+  roles: string[]
+  fallbackRoles: string[]
+  skills: Record<string, number>
+  prefer: string[]
+  maxSectionsPerExpert: number
+}
+
+export interface ContributorRule extends RoutingRule {
+  items: string[]
+  why: string
+}
+
+export interface PlaybookInputs {
+  rfp: string[]
+  kb: string[]
+  pastProjects: boolean
+  sections: string[]
+}
+
+export interface Playbook {
+  key: string
+  title: string
+  version: number
+  learnedFrom: string
+  owner: RoutingRule
+  contributors: ContributorRule[]
+  inputs: PlaybookInputs
+  decisionItems: string[]
+  body: string
+  markdown: string
+}
+
+export interface AnalyzeResult {
+  started: boolean
+  reason?: string | null
+}
+
+export interface AcceptResult {
+  patch: SectionPatch
+  section: Section
+}

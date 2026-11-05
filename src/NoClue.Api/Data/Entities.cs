@@ -1,0 +1,249 @@
+namespace NoClue.Api.Data;
+
+// Shared domain model. Owned by the integrator; agents must not change these shapes without saying so.
+// Entities have no navigation properties, so they serialize straight to JSON (camelCase) for the web app.
+// Nested lists are stored as JSON columns (see JsonColumn.cs).
+
+public static class ItemState
+{
+    public const string Missing = "missing";   // nothing to write from; a question is raised
+    public const string Drafted = "drafted";   // written by the agent without a source, unverified
+    public const string Sourced = "sourced";   // backed by a cited source (RFP, knowledge base, uploaded material)
+    public const string Approved = "approved"; // confirmed by the expert
+}
+
+public static class FillMode
+{
+    public const string Generated = "generated";     // agent writes, owner approves
+    public const string Contributed = "contributed"; // expert is the author, agent helps
+    public const string Computed = "computed";       // built from data (team, pricing), owner approves
+}
+
+public static class SectionStatus
+{
+    public const string Pending = "pending";
+    public const string Drafting = "drafting";
+    public const string NeedsExpert = "needs_expert";
+    public const string ReadyForReview = "ready_for_review";
+    public const string Approved = "approved";
+    public const string Failed = "failed";
+}
+
+public static class ProjectStatus
+{
+    public const string New = "new";
+    public const string Analyzing = "analyzing";
+    public const string Analyzed = "analyzed";
+    public const string Failed = "failed";
+}
+
+// ---------- Company knowledge base (on in every project) ----------
+
+public class Expert
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Role { get; set; } = "";          // e.g. "project_manager", "solution_architect", "legal_counsel"
+    public string RoleTitle { get; set; } = "";     // human label, e.g. "Project manager"
+    public string Team { get; set; } = "";
+    public string Location { get; set; } = "";
+    public string Email { get; set; } = "";
+    public List<string> Languages { get; set; } = [];
+    public List<ExpertSkill> Skills { get; set; } = [];
+    public int AllocationPct { get; set; }          // how busy right now, 0-100
+    public DateOnly? AvailableFrom { get; set; }
+    public string Bio { get; set; } = "";
+}
+
+public class ExpertSkill
+{
+    public string Skill { get; set; } = "";         // e.g. "delivery.planning"
+    public int Level { get; set; }                  // 1-3
+}
+
+public class KbProject
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Customer { get; set; } = "";
+    public string Industry { get; set; } = "";
+    public int Year { get; set; }
+    public string Summary { get; set; } = "";
+    public List<string> Technologies { get; set; } = [];
+    public List<int> ExpertIds { get; set; } = [];
+    public string Outcome { get; set; } = "";
+    public bool ReferenceApproved { get; set; }     // may be quoted as a reference
+}
+
+public class KbDocument
+{
+    public int Id { get; set; }
+    public string Type { get; set; } = "";          // reference | terms | certificate | method | company_profile | rate_card | template
+    public string Title { get; set; } = "";
+    public string Content { get; set; } = "";       // plain text / markdown
+    public List<string> Tags { get; set; } = [];
+    public DateOnly? ValidUntil { get; set; }
+    public bool Approved { get; set; } = true;
+    public string Owner { get; set; } = "";
+}
+
+/// <summary>One section of the proposal template, configured in the knowledge base.</summary>
+public class SectionConfig
+{
+    public string Key { get; set; } = "";           // PK, e.g. "solution"
+    public string Number { get; set; } = "";        // "–", "1", ... "10"
+    public int Order { get; set; }
+    public string Title { get; set; } = "";
+    public string Content { get; set; } = "";       // what the section must contain
+    public string SourceInProcess { get; set; } = "";
+    public string FilledBy { get; set; } = "";
+    public string FillMode { get; set; } = Data.FillMode.Generated;
+    public string OwnerRole { get; set; } = "";     // matches Expert.Role
+    public List<string> RequiredSkills { get; set; } = [];
+    public List<string> KnowledgeTags { get; set; } = [];  // which KB documents/projects are relevant
+    public List<ChecklistItem> Checklist { get; set; } = [];
+    public List<string> DependsOn { get; set; } = [];      // section keys drafted before this one
+}
+
+public class ChecklistItem
+{
+    public string Key { get; set; } = "";
+    public string Text { get; set; } = "";
+    public int Weight { get; set; } = 1;
+}
+
+// ---------- Project ----------
+
+public class Project
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Customer { get; set; } = "";
+    public DateOnly? Deadline { get; set; }
+    public string OwnerName { get; set; } = "";
+    public string Status { get; set; } = ProjectStatus.New;
+    public string? Error { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? AnalyzedAt { get; set; }
+}
+
+public class ProjectFile
+{
+    public int Id { get; set; }
+    public int ProjectId { get; set; }
+    public int? SectionId { get; set; }             // set for material uploaded in a section workspace
+    public string Kind { get; set; } = "rfp";       // rfp | material
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public int PageCount { get; set; }
+    public string Text { get; set; } = "";          // extracted text; pages marked as "[page N]"
+    public string UploadedBy { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class Section
+{
+    public int Id { get; set; }
+    public int ProjectId { get; set; }
+    public string ConfigKey { get; set; } = "";
+    public string Number { get; set; } = "";
+    public int Order { get; set; }
+    public string Title { get; set; } = "";
+    public string FillMode { get; set; } = Data.FillMode.Generated;
+    public int? OwnerExpertId { get; set; }
+    public string? OwnerReason { get; set; }
+    public List<int> BackupExpertIds { get; set; } = [];
+    public string Status { get; set; } = SectionStatus.Pending;
+    public int ReadinessPct { get; set; }           // computed by Readiness.Compute, never by the model
+    public List<SectionItem> Items { get; set; } = [];
+    public string Content { get; set; } = "";       // current draft, markdown
+    public List<SectionQuestion> Questions { get; set; } = [];
+    public int Version { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class SectionItem
+{
+    public string Key { get; set; } = "";
+    public string Text { get; set; } = "";
+    public int Weight { get; set; } = 1;
+    public string State { get; set; } = ItemState.Missing;
+    public string? Note { get; set; }               // what was found / what is missing
+    public List<SourceRef> Sources { get; set; } = [];
+}
+
+public class SourceRef
+{
+    public string Kind { get; set; } = "";          // rfp | kb_document | kb_project | material | expert
+    public string Ref { get; set; } = "";           // e.g. "rfp.pdf p.14", "kb_document:7", "expert:3"
+    public string? Quote { get; set; }              // literal excerpt for rfp/material sources
+}
+
+public class SectionQuestion
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Text { get; set; } = "";
+    public string? ItemKey { get; set; }
+    public int? AssigneeExpertId { get; set; }      // routed by the playbook (contributor for this item, else section owner)
+    public string? AssigneeReason { get; set; }
+    public string Status { get; set; } = "open";    // open | answered
+    public string? Answer { get; set; }
+}
+
+public class SectionPatch
+{
+    public int Id { get; set; }
+    public int SectionId { get; set; }
+    public int BaseVersion { get; set; }
+    public string Summary { get; set; } = "";
+    public string? NewContent { get; set; }         // full new markdown, or null if only items change
+    public List<ItemUpdate> ItemUpdates { get; set; } = [];
+    public string Status { get; set; } = "proposed"; // proposed | accepted | rejected
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+}
+
+public class ItemUpdate
+{
+    public string Key { get; set; } = "";
+    public string State { get; set; } = "";
+    public string? Note { get; set; }
+    public List<SourceRef> Sources { get; set; } = [];
+}
+
+public class ChatMessage
+{
+    public int Id { get; set; }
+    public int SectionId { get; set; }
+    public string Role { get; set; } = "user";      // user | assistant
+    public string Author { get; set; } = "";
+    public string Content { get; set; } = "";
+    public int? PatchId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class TaskItem
+{
+    public int Id { get; set; }
+    public int ProjectId { get; set; }
+    public int SectionId { get; set; }
+    public int ExpertId { get; set; }
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Status { get; set; } = "open";    // open | done
+    public DateOnly? DueDate { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Live trace of what the agents and the engine did; the web app polls it.</summary>
+public class AgentEvent
+{
+    public long Id { get; set; }
+    public int ProjectId { get; set; }
+    public int? SectionId { get; set; }
+    public string Kind { get; set; } = "info";      // info | tool | result | error
+    public string Message { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

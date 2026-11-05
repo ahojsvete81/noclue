@@ -1,0 +1,379 @@
+using System.Text;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NoClue.Api.Data;
+
+namespace NoClue.Api.Agents;
+
+public sealed record DraftResult(string Content, List<SectionItem> Items, List<SectionQuestion> Questions, int Turns, List<string> Downgrades);
+
+/// <summary>Drafter profile: drafts one section and rates its checklist. Terminal tool: submit_section.</summary>
+public sealed class SectionDrafter(AgentLoop loop)
+{
+    public const string SystemPrompt = """
+You are the NoClue drafting agent of a bid team. You draft ONE section of a proposal that answers a customer RFP,
+and you rate every checklist item of that section honestly.
+
+Ground rules
+- Write only from the RFP, the company knowledge base and uploaded materials (given below or reached through your tools).
+  Never invent facts, numbers, prices, rates, dates, names, customers, certificates or references.
+- Rate each checklist item:
+  - "sourced": what you wrote for it is backed by a source you cite: kind "rfp" or "material" with a verbatim quote,
+    kind "kb_document" / "kb_project" with the ref exactly as shown (e.g. "kb_document:7"), kind "expert" with "expert:<id>"
+    for a person from the knowledge base (or quoting an expert's answer verbatim).
+  - "drafted": you wrote something reasonable but no source backs it (generic method text, your own wording). It needs the expert's check.
+  - "missing": you have nothing reliable to write from. Then add a concrete question for the expert (who / what / how much / which),
+    linked to the item key. Every missing item needs at least one question.
+- Quotes for rfp/material sources: copy one contiguous passage verbatim from the tool output or the RFP text below,
+  at most ~250 characters, no ellipsis, no page markers. A quote that is not literally in the file is rejected.
+- Do not use knowledge-base documents marked EXPIRED or NOT APPROVED as proof, and do not present projects marked
+  "NOT approved for quoting" as customer references.
+- Computed sections (team, commercial) must not invent prices, rates, effort, totals or people. Use rate cards / documents
+  from search_knowledge and the matched experts listed in the task; anything you cannot derive from them stays "missing" with a question.
+- Content: markdown for the body of this section only (no top-level title, the app adds it), in the language of the RFP
+  as stated in the task (not the language of people's names). Proposal tone, concise, structured with short headings or bullets. Where information is missing,
+  write a visible placeholder like **[TBD: what is needed]** instead of guessing.
+- Questions are for our internal expert, in the language of the RFP, short and answerable. Ask them for missing items
+  (required) and for drafted items where one fact would make them sourced. Do not ask to "confirm" sourced items; the
+  expert approves those in the app. Typically 1-5 questions per section.
+- Never state a readiness percentage.
+
+Section playbook: when the task contains a "Section playbook", follow it for the output structure, where to look,
+how to rate each item and which questions to ask. It never overrides the ground rules above.
+Decision items (listed in the task) are positions Ardelin takes (prices, legal stance, named people, committed dates):
+an RFP quote alone only proves what the client asks, so such an item is "sourced" only with a kb_document / kb_project,
+material or expert source; otherwise rate it "drafted" and ask the expert for the decision.
+
+Work plan: read the RFP passages relevant to this section (read_rfp), search the knowledge base (search_knowledge) for what
+the checklist needs, use get_section for sections this one builds on, then call submit_section once with all checklist items,
+the content and the questions. Be efficient: a handful of targeted tool calls, not dozens.
+""";
+
+    private const string SubmitSchema = """
+{"type":"object","properties":{
+ "items":{"type":"array","description":"Every checklist key exactly once.","items":{"type":"object","properties":{
+   "key":{"type":"string"},
+   "state":{"type":"string","enum":["missing","drafted","sourced"]},
+   "note":{"type":"string","description":"One sentence: what was found, or what is missing."},
+   "sources":{"type":"array","items":{"type":"object","properties":{
+     "kind":{"type":"string","enum":["rfp","material","kb_document","kb_project","expert"]},
+     "ref":{"type":"string","description":"e.g. kb_document:7, kb_project:3, material:12, expert:4, or the RFP file name with page"},
+     "quote":{"type":"string","description":"Verbatim excerpt (required for rfp and material)"}},"required":["kind","ref"]}}},
+   "required":["key","state","note"]}},
+ "content":{"type":"string","description":"Markdown body of the section."},
+ "questions":{"type":"array","items":{"type":"object","properties":{
+   "text":{"type":"string"},"itemKey":{"type":"string","description":"checklist key the answer fills"}},"required":["text"]}}},
+ "required":["items","content","questions"]}
+""";
+
+    public sealed class DraftInput
+    {
+        public required Section Section { get; init; }
+        public required SectionConfig Config { get; init; }
+        public required KnowledgeContext Ctx { get; init; }
+        public required NoClueDb Db { get; init; }
+        public Expert? Owner { get; init; }
+        public List<Expert> Backups { get; init; } = [];
+        /// <summary>Owners of all sections of the project (for team / commercial).</summary>
+        public List<(string Section, Expert? Owner)> AllOwners { get; init; } = [];
+        public List<(string Key, string Title, string Content)> Dependencies { get; init; } = [];
+        public bool IncludeExpertInput { get; init; }
+        public Playbook? Playbook { get; init; }
+    }
+
+    public async Task<DraftResult> DraftAsync(DraftInput input, CancellationToken ct)
+    {
+        var s = input.Section;
+        var cfg = input.Config;
+        var ctx = input.Ctx;
+        var sectionMaterials = ctx.Materials.Where(m => m.SectionId == s.Id).ToList();
+
+        // Expert statements that may be cited as kind "expert" (answers, earlier expert sources).
+        var expertTexts = new List<string>();
+        if (input.IncludeExpertInput)
+        {
+            expertTexts.AddRange(s.Questions.Where(q => q.Status == "answered" && !string.IsNullOrWhiteSpace(q.Answer)).Select(q => q.Answer!));
+            expertTexts.AddRange(s.Items.SelectMany(i => i.Sources).Where(x => x.Kind == "expert" && x.Quote is not null).Select(x => x.Quote!));
+        }
+
+        var tools = new List<AgentTool>
+        {
+            SharedTools.SearchKnowledge(ctx, BoostTags(cfg, input.Playbook)),
+            SharedTools.ReadRfp(ctx),
+            new("get_section", "Read the current draft (content and item states) of another section of this proposal by its key.",
+                """{"type":"object","properties":{"key":{"type":"string"}},"required":["key"]}""",
+                async a =>
+                {
+                    var key = AgentLoop.Str(a, "key");
+                    var other = await input.Db.Sections.AsNoTracking().FirstOrDefaultAsync(x => x.ProjectId == s.ProjectId && x.ConfigKey == key, ct);
+                    if (other is null) return new ToolOutcome($"No section with key '{key}'.", "not found");
+                    var items = string.Join("\n", other.Items.Select(i => $"- {i.Key}: {i.State}{(i.Note is null ? "" : " — " + i.Note)}"));
+                    return new ToolOutcome($"Section {other.Number} {other.Title} (status {other.Status})\nItems:\n{items}\n\nContent:\n{(other.Content.Length == 0 ? "(empty)" : EventWriter.Trim(other.Content, 6000))}", $"{other.Content.Length} chars");
+                }),
+        };
+        if (sectionMaterials.Count > 0) tools.Add(SharedTools.ReadMaterials(sectionMaterials));
+
+        DraftResult? result = null;
+        var profile = new AgentProfile
+        {
+            Name = "drafter",
+            SystemPrompt = SystemPrompt,
+            Tools = tools,
+            TerminalTool = "submit_section",
+            TerminalDescription = "Submit the drafted section: every checklist item rated with sources, the markdown content and questions for the expert. Ends the run.",
+            TerminalSchema = SubmitSchema,
+            OnTerminal = (args, attempt) =>
+            {
+                var check = new GroundingCheck(ctx, expertTexts, s.Id, input.Playbook?.DecisionItems);
+                var r = Normalize(args, cfg, check);
+                if (check.Errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", check.Errors.Select(e => "- " + e)));
+                result = r with { Downgrades = check.Errors };
+                return Task.FromResult<string?>(null);
+            },
+        };
+
+        var messages = new List<LlmMessage> { new("system", SystemPrompt), new("user", BuildTask(input, sectionMaterials)) };
+        var run = await loop.RunAsync(profile, messages, s.ProjectId, s.Id, s.Title, ct);
+        if (!run.Finished || result is null) throw new InvalidOperationException($"Drafter did not submit the section within {profile.MaxTurns} turns.");
+        return result with { Turns = run.Turns };
+    }
+
+    public static List<string> BoostTags(SectionConfig cfg, Playbook? pb)
+        => cfg.KnowledgeTags.Concat(pb?.Inputs.Kb ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Playbook block for prompts: version, decision items and the markdown body verbatim.</summary>
+    public static string PlaybookBlock(Playbook pb)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Section playbook (\"{pb.Key}\" v{pb.Version}{(string.IsNullOrWhiteSpace(pb.LearnedFrom) ? "" : ", learned from: " + pb.LearnedFrom)}):");
+        if (pb.DecisionItems.Count > 0)
+            sb.AppendLine($"Decision items (RFP quotes alone never make them sourced): {string.Join(", ", pb.DecisionItems)}");
+        sb.AppendLine("<<<playbook");
+        sb.AppendLine(pb.Body);
+        sb.AppendLine("playbook>>>");
+        return sb.ToString();
+    }
+
+    /// <summary>RFP passages for the playbook's RFP signals, deduplicated, capped.</summary>
+    private static string PrefetchRfp(KnowledgeContext ctx, IEnumerable<string> terms, int maxChars = 6000)
+    {
+        var seen = new HashSet<string>();
+        var sb = new StringBuilder();
+        foreach (var term in terms)
+            foreach (var h in KnowledgeSearch.SearchFiles(ctx.RfpFiles, term, "rfp", 2))
+            {
+                if (!seen.Add(h.Text) || sb.Length + h.Text.Length > maxChars) continue;
+                sb.AppendLine($"(signal: {term})\n{h.Text}\n");
+            }
+        return sb.ToString();
+    }
+
+    /// <summary>Past projects comparable to this RFP: same industry and shared technologies.</summary>
+    private static List<KbProject> ComparableProjects(KnowledgeContext ctx, int max = 3)
+    {
+        var rfp = KnowledgeSearch.NormWs(KnowledgeSearch.Fold(string.Join("\n", ctx.RfpFiles.Select(f => f.Text))));
+        return ctx.KbProjects
+            .Select(p => new { p, score = (ExpertMatcher.IndustryInRfp(p.Industry, rfp) ? 3 : 0) + p.Technologies.Count(t => ExpertMatcher.TechInRfp(t, rfp)) })
+            .Where(x => x.score > 0).OrderByDescending(x => x.score).ThenByDescending(x => x.p.Year)
+            .Take(max).Select(x => x.p).ToList();
+    }
+
+    private static DraftResult Normalize(JsonElement args, SectionConfig cfg, GroundingCheck check)
+    {
+        var byKey = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        if (args.TryGetProperty("items", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var it in arr.EnumerateArray())
+            {
+                var key = AgentLoop.Str(it, "key");
+                if (cfg.Checklist.All(c => !c.Key.Equals(key, StringComparison.OrdinalIgnoreCase))) { check.Errors.Add($"unknown checklist key '{key}'"); continue; }
+                if (!byKey.TryAdd(key, it)) check.Errors.Add($"checklist key '{key}' appears more than once");
+            }
+        else check.Errors.Add("items must be an array");
+
+        var items = new List<SectionItem>();
+        foreach (var c in cfg.Checklist)
+        {
+            var item = new SectionItem { Key = c.Key, Text = c.Text, Weight = c.Weight };
+            if (byKey.TryGetValue(c.Key, out var el))
+                (item.State, item.Note, item.Sources) = check.CheckItem(el, c.Key);
+            else
+            {
+                check.Errors.Add($"checklist key '{c.Key}' is missing in items");
+                item.State = ItemState.Missing;
+                item.Note = "not assessed";
+            }
+            items.Add(item);
+        }
+
+        var questions = new List<SectionQuestion>();
+        if (args.TryGetProperty("questions", out var qs) && qs.ValueKind == JsonValueKind.Array)
+            foreach (var q in qs.EnumerateArray())
+            {
+                var text = q.ValueKind == JsonValueKind.String ? q.GetString() ?? "" : AgentLoop.Str(q, "text");
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                var ik = AgentLoop.Str(q, "itemKey");
+                var match = cfg.Checklist.FirstOrDefault(c => c.Key.Equals(ik, StringComparison.OrdinalIgnoreCase))?.Key;
+                questions.Add(new SectionQuestion { Text = text.Trim(), ItemKey = match });
+            }
+        foreach (var m in items.Where(i => i.State == ItemState.Missing && questions.All(q => q.ItemKey != i.Key)))
+        {
+            check.Errors.Add($"item '{m.Key}' is missing but has no question for the expert");
+            questions.Add(new SectionQuestion { Text = $"Please provide: {m.Text}", ItemKey = m.Key });
+        }
+
+        var content = AgentLoop.Str(args, "content");
+        if (string.IsNullOrWhiteSpace(content)) check.Errors.Add("content is empty; write at least a skeleton with [TBD] placeholders");
+        return new DraftResult(content.Trim(), items, questions, 0, []);
+    }
+
+    /// <summary>Crude but deterministic: Czech / Slovak / German / Polish diacritics, otherwise English.</summary>
+    public static string DetectLanguage(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "English";
+        var sample = text.Length > 20000 ? text[..20000] : text;
+        var letters = sample.Count(char.IsLetter);
+        if (letters == 0) return "English";
+        double Ratio(string chars) => (double)sample.Count(c => chars.Contains(char.ToLowerInvariant(c))) / letters;
+        if (Ratio("ěščřžůťďň") > 0.004) return "Czech";
+        if (Ratio("ľĺŕôäšťžčň") > 0.004) return "Slovak";
+        if (Ratio("ąęłńśźż") > 0.004) return "Polish";
+        if (Ratio("äöüß") > 0.004) return "German";
+        return "English";
+    }
+
+    private static string BuildTask(DraftInput input, List<ProjectFile> sectionMaterials)
+    {
+        var s = input.Section;
+        var cfg = input.Config;
+        var p = input.Ctx.Project;
+        var sb = new StringBuilder();
+        sb.AppendLine($"Project: {p.Name} for customer {p.Customer}" + (p.Deadline is { } d ? $", submission deadline {d:yyyy-MM-dd}." : "."));
+        sb.AppendLine($"Today: {DateTime.UtcNow:yyyy-MM-dd}");
+        sb.AppendLine();
+        sb.AppendLine($"Section {cfg.Number} \"{cfg.Title}\" (key {cfg.Key}, fill mode {cfg.FillMode}).");
+        sb.AppendLine($"What it must contain: {cfg.Content}");
+        if (!string.IsNullOrWhiteSpace(cfg.SourceInProcess)) sb.AppendLine($"Usual source in our process: {cfg.SourceInProcess}");
+        if (cfg.KnowledgeTags.Count > 0) sb.AppendLine($"Relevant knowledge-base tags: {string.Join(", ", cfg.KnowledgeTags)}");
+        sb.AppendLine(cfg.FillMode switch
+        {
+            FillMode.Contributed => "Fill mode contributed: the expert is the author. Draft a solid skeleton from what the sources support and ask pointed questions for the rest.",
+            FillMode.Computed => "Fill mode computed: built from data (people, rate cards). Do not invent any number or person; leave items missing with a question when the data is not there.",
+            _ => "Fill mode generated: you write the full text, the owner approves it.",
+        });
+        sb.AppendLine();
+        sb.AppendLine("Checklist (rate every key exactly once):");
+        foreach (var c in cfg.Checklist) sb.AppendLine($"- \"{c.Key}\" (weight {c.Weight}): {c.Text}");
+        sb.AppendLine();
+        sb.AppendLine(input.Owner is null ? "Section owner: none found." : $"Section owner: {input.Owner.Name} (expert:{input.Owner.Id}), {input.Owner.RoleTitle}.");
+        if (input.Backups.Count > 0) sb.AppendLine("Backups: " + string.Join(", ", input.Backups.Select(b => $"{b.Name} (expert:{b.Id})")));
+
+        if (cfg.FillMode == FillMode.Computed || cfg.Key is "team" or "cover-letter")
+        {
+            sb.AppendLine();
+            sb.AppendLine("Experts matched to the proposal sections by the engine (deterministic, may be used as named people):");
+            foreach (var (sec, o) in input.AllOwners)
+                sb.AppendLine(o is null ? $"- {sec}: no expert" : $"- {sec}: {o.Name} (expert:{o.Id}), {o.RoleTitle}, allocation {o.AllocationPct} %{(o.AvailableFrom is { } af ? $", available from {af:yyyy-MM-dd}" : "")}");
+        }
+
+        if (input.Dependencies.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Sections this one builds on (already drafted; keep consistent, do not contradict):");
+            foreach (var (key, title, content) in input.Dependencies)
+                sb.AppendLine($"### {title} ({key})\n{(content.Length == 0 ? "(empty)" : EventWriter.Trim(content, 2500))}\n");
+        }
+
+        if (input.IncludeExpertInput)
+        {
+            var answered = s.Questions.Where(q => q.Status == "answered").ToList();
+            if (answered.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("Answers from our expert (cite as kind \"expert\", ref \"expert:<name>\", quote the answer verbatim):");
+                foreach (var q in answered) sb.AppendLine($"- Q: {q.Text}\n  A: {q.Answer}");
+            }
+            var approved = s.Items.Where(i => i.State == ItemState.Approved).ToList();
+            if (approved.Count > 0) sb.AppendLine("Items approved by the expert (keep their meaning): " + string.Join(", ", approved.Select(i => i.Key)));
+            if (s.Content.Length > 0) sb.AppendLine($"\nCurrent content of this section (improve it, keep what the expert wrote):\n{EventWriter.Trim(s.Content, 5000)}");
+        }
+
+        if (sectionMaterials.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Materials uploaded for this section (use read_materials; cite as kind \"material\" with a verbatim quote):");
+            foreach (var m in sectionMaterials) sb.AppendLine($"- material:{m.Id} {m.FileName} ({m.Text.Length} chars){(m.Text.Length <= 3000 ? "\n" + m.Text : "")}");
+        }
+
+        if (input.Playbook is { } pb)
+        {
+            sb.AppendLine();
+            sb.AppendLine(PlaybookBlock(pb));
+            if (pb.Inputs.Rfp.Count > 0 && input.Ctx.RfpFiles.Count > 0)
+            {
+                var pre = PrefetchRfp(input.Ctx, pb.Inputs.Rfp);
+                if (pre.Length > 0) sb.AppendLine($"RFP passages for the playbook's signals (verbatim, quotable):\n{pre}");
+            }
+            if (pb.Inputs.PastProjects)
+            {
+                var comparable = ComparableProjects(input.Ctx);
+                if (comparable.Count > 0)
+                {
+                    sb.AppendLine("Comparable past projects (same industry / technologies as this RFP):");
+                    foreach (var kp in comparable)
+                        sb.AppendLine($"- [kb_project:{kp.Id}] {kp.Name} · {kp.Customer} · {kp.Industry} · {kp.Year} · reference {(kp.ReferenceApproved ? "APPROVED for quoting" : "NOT approved for quoting")}\n  Technologies: {string.Join(", ", kp.Technologies)}\n  {EventWriter.Trim(kp.Summary, 400)}\n  Outcome: {EventWriter.Trim(kp.Outcome, 250)}");
+                    sb.AppendLine();
+                }
+            }
+        }
+
+        sb.AppendLine();
+        var lang = DetectLanguage(string.Join("\n", input.Ctx.RfpFiles.Select(f => f.Text)));
+        sb.AppendLine($"LANGUAGE: the RFP is written in {lang}. Write the content, notes and questions in {lang}.");
+        if (input.Ctx.RfpFiles.Count == 0) sb.AppendLine("No RFP file was uploaded. Everything that depends on the RFP is missing.");
+        var budget = 16000;
+        foreach (var f in input.Ctx.RfpFiles)
+        {
+            var text = f.Text.Length <= budget ? f.Text : f.Text[..budget] + "\n[... truncated, use read_rfp to search the rest ...]";
+            budget = Math.Max(0, budget - text.Length);
+            sb.AppendLine($"RFP file \"{f.FileName}\" ({f.PageCount} pages, {f.Text.Length} chars):\n<<<\n{text}\n>>>");
+            if (budget == 0) break;
+        }
+        return sb.ToString();
+    }
+}
+
+/// <summary>Tools shared by the drafter and the assistant profiles.</summary>
+public static class SharedTools
+{
+    public static AgentTool SearchKnowledge(KnowledgeContext ctx, IReadOnlyCollection<string> boostTags) => new(
+        "search_knowledge",
+        "Keyword search in the company knowledge base (documents: references, terms, certificates, methods, company profile, rate cards, templates; past projects; experts) and in this project's files. Returns snippets with refs like kb_document:7, kb_project:3, expert:4, material:12.",
+        """{"type":"object","properties":{"query":{"type":"string","description":"a few keywords"}},"required":["query"]}""",
+        a =>
+        {
+            var hits = KnowledgeSearch.Search(ctx, AgentLoop.Str(a, "query"), boostTags);
+            return Task.FromResult(new ToolOutcome(KnowledgeSearch.Format(hits), $"{hits.Count} hits"));
+        });
+
+    public static AgentTool ReadRfp(KnowledgeContext ctx) => new(
+        "read_rfp",
+        "Return RFP passages matching the query, verbatim with page markers. Quotes for rfp sources must be copied from here.",
+        """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}""",
+        a =>
+        {
+            if (ctx.RfpFiles.Count == 0) return Task.FromResult(new ToolOutcome("No RFP uploaded.", "no RFP"));
+            var hits = KnowledgeSearch.SearchFiles(ctx.RfpFiles, AgentLoop.Str(a, "query"), "rfp");
+            return Task.FromResult(new ToolOutcome(KnowledgeSearch.Format(hits), $"{hits.Count} passages"));
+        });
+
+    public static AgentTool ReadMaterials(IReadOnlyList<ProjectFile> materials) => new(
+        "read_materials",
+        "Return passages of the materials uploaded for this section that match the query (verbatim). Empty query returns the beginning.",
+        """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}""",
+        a =>
+        {
+            if (materials.Count == 0) return Task.FromResult(new ToolOutcome("No materials uploaded for this section.", "none"));
+            var hits = KnowledgeSearch.SearchFiles(materials, AgentLoop.Str(a, "query"), "material");
+            return Task.FromResult(new ToolOutcome(KnowledgeSearch.Format(hits), $"{hits.Count} passages"));
+        });
+}

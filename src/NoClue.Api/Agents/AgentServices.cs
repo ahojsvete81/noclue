@@ -1,0 +1,20 @@
+namespace NoClue.Api.Agents;
+
+// Agents track: LLM client, agent loop, analysis runner, section assistant.
+public static class AgentServices
+{
+    public static IServiceCollection AddAgentServices(this IServiceCollection services, IConfiguration config)
+    {
+        var options = new LlmOptions();
+        config.GetSection("Llm").Bind(options);
+        services.AddSingleton(options);
+        services.AddHttpClient(LlmClient.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(180));
+        services.AddSingleton<ILlmClient, LlmClient>();
+        services.AddSingleton<EventWriter>();
+        services.AddSingleton<AnalysisRunner>();
+        services.AddScoped<AgentLoop>();
+        services.AddScoped<SectionDrafter>();
+        services.AddScoped<SectionAssistant>();
+        return services;
+    }
+}

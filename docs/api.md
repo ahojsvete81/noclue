@@ -1,0 +1,83 @@
+# NoClue API contract (hackathon)
+
+Backend: `src/NoClue.Api` (.NET 10 Minimal API), `http://localhost:5080`, all routes under `/api`.
+JSON is camelCase. Entity shapes are in `src/NoClue.Api/Data/Entities.cs` and are returned as-is unless a
+view shape is described below. No auth: the web app sends the acting person's name as `author` /
+`uploadedBy` (persona switcher).
+
+## Ownership (who writes which files)
+
+| Track | Files | Routes |
+|---|---|---|
+| Integrator | `Program.cs`, `Data/**`, `docs/api.md`, `Seed/sections.json` | `/health`, `/admin/reset` |
+| Core API | `Endpoints/**`, `Documents/**`, csproj package references | projects, files, sections, patches, tasks, knowledge base, export |
+| Agents | `Agents/**` | `/llm/ping`, analyze, section chat |
+| Web | `web/**` | (client) |
+| Demo data | `Seed/experts.json`, `Seed/kb-projects.json`, `Seed/kb-documents.json`, `demo/**` | – |
+
+Do not edit files owned by another track. If a shared shape must change, say so in your final report.
+
+## Expert roles (Expert.role ↔ SectionConfig.ownerRole)
+
+`bid_manager`, `solution_architect`, `project_manager`, `security_architect`, `cloud_architect`,
+`legal_counsel`, `commercial_controller`, `presales_consultant`, `delivery_lead`.
+
+Skills use dotted ids, e.g. `bid.management`, `analysis.requirements`, `architecture.solution`, `cloud.azure`,
+`integration.api`, `security.identity`, `delivery.planning`, `delivery.agile`, `delivery.leadership`,
+`delivery.risk`, `presales.references`, `commercial.pricing`, `legal.contracts`, `legal.gdpr`.
+
+## View shapes
+
+```ts
+FileSummary   = { id, projectId, sectionId, kind, fileName, contentType, sizeBytes, pageCount, textLength, uploadedBy, createdAt }
+ProjectDetail = { project: Project, files: FileSummary[], sections: Section[], tasks: TaskItem[] }
+SectionDetail = { section: Section, config: SectionConfig, owner: Expert | null, backups: Expert[],
+                  patches: SectionPatch[], messages: ChatMessage[], materials: FileSummary[] }
+TaskView      = { task: TaskItem, projectName: string, sectionTitle: string, expertName: string }
+ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
+```
+
+## Core API routes
+
+| Method | Route | Body | Returns / effect |
+|---|---|---|---|
+| GET | `/projects` | – | `Project[]` newest first |
+| POST | `/projects` | `{ name, customer, deadline?, ownerName }` | `Project`. Also creates one `Section` per `SectionConfig` (ordered), items copied from the checklist with state `missing`, status `pending`. |
+| GET | `/projects/{id}` | – | `ProjectDetail` (sections ordered by `order`) |
+| DELETE | `/projects/{id}` | – | deletes project and everything under it |
+| POST | `/projects/{id}/files` | multipart `file`, `uploadedBy` | `FileSummary`; kind `rfp`; text extracted (pdf, docx, xlsx, csv, txt, md; each PDF page or spreadsheet sheet starts with `[page N]`) |
+| DELETE | `/projects/{id}/files/{fileId}` | – | 204 |
+| GET | `/projects/{id}/events?after={lastId}` | – | `AgentEvent[]` with id > after, ascending, max 200 |
+| GET | `/projects/{id}/export.docx` | – | DOCX of the whole proposal (sections in order, title + content) |
+| GET | `/sections/{id}` | – | `SectionDetail` |
+| PUT | `/sections/{id}/content` | `{ content, author }` | manual edit by the expert; `version++`; event |
+| POST | `/sections/{id}/files` | multipart `file`, `uploadedBy` | `FileSummary`; kind `material`, `sectionId` set; event |
+| POST | `/sections/{id}/items/{key}/approve` | `{ author }` | item state → `approved`; readiness recomputed (`Readiness.Apply`); event |
+| POST | `/sections/{id}/questions/{qid}/answer` | `{ answer, author }` | question → `answered`; if it has `itemKey`, that item → `sourced` with source `{ kind: "expert", ref: "expert:<author>", quote: answer }`; readiness recomputed; event |
+| POST | `/sections/{id}/assign` | `{ expertId }` | changes `ownerExpertId`; event |
+| POST | `/sections/{id}/approve` | `{ author }` | status → `approved`; event |
+| POST | `/patches/{id}/accept` | `{ author }` | applies `newContent` (if not null) and `itemUpdates` (by key: state, note, sources); `version++`; readiness recomputed; patch `accepted`; event. 409 if `baseVersion != section.version`. |
+| POST | `/patches/{id}/reject` | `{ author }` | patch `rejected` |
+| GET | `/tasks?expertId=` | – | `TaskView[]` (all when expertId missing) |
+| POST | `/tasks/{id}/done` | – | task `done` |
+| GET/POST | `/kb/experts` | `Expert` | list / create |
+| PUT/DELETE | `/kb/experts/{id}` | `Expert` | update / delete |
+| GET/POST | `/kb/projects`, PUT/DELETE `/kb/projects/{id}` | `KbProject` | same pattern |
+| GET/POST | `/kb/documents`, PUT/DELETE `/kb/documents/{id}` | `KbDocument` | same pattern |
+| GET | `/kb/sections` | – | `SectionConfig[]` ordered |
+| PUT | `/kb/sections/{key}` | `SectionConfig` | update |
+
+## Agents routes
+
+| Method | Route | Body | Returns / effect |
+|---|---|---|---|
+| GET | `/llm/ping` | – | `{ ok, model, reply, ms }` |
+| POST | `/projects/{id}/analyze` | – | 202 `{ started: true }`. Background run: project `analyzing` → `analyzed` / `failed`. Assigns section owners (expert matcher), drafts every section (items, content, questions), readiness via `Readiness.Apply`, creates one `TaskItem` per section that still needs its expert. Writes `AgentEvent`s all along. Re-running resets sections and tasks. |
+| POST | `/sections/{id}/analyze` | – | 202; re-drafts one section (uses uploaded materials too) |
+| POST | `/sections/{id}/chat` | `{ author, message }` | `ChatResult`. The assistant may call `propose_patch`; the patch is stored as `proposed` and never applied without `/patches/{id}/accept`. |
+
+## Rules every track keeps
+
+- Readiness % comes from `Readiness.Compute` over item states. The model never writes a percentage.
+- An item is `sourced` only with a source. RFP quotes must be literal substrings of the RFP text, otherwise it is downgraded to `drafted`.
+- The agent proposes, the expert decides: nothing the assistant suggests changes a section until a patch is accepted.

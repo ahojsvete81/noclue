@@ -1,0 +1,10 @@
+bin/
+obj/
+.build/
+.vs/
+*.user
+node_modules/
+dist/
+appsettings.Local.json
+storage/
+.publish/

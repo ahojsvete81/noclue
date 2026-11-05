@@ -1,0 +1,39 @@
+import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { Header } from './components/Header'
+import { Empty } from './components/ui'
+import Knowledge from './pages/Knowledge'
+import ProjectBoard from './pages/ProjectBoard'
+import Projects from './pages/Projects'
+import SectionWorkspace from './pages/SectionWorkspace'
+import Tasks from './pages/Tasks'
+
+export default function App() {
+  const loc = useLocation()
+  return (
+    <div className="min-h-screen">
+      <Header />
+      <main className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 sm:px-6">
+        <ErrorBoundary resetKey={loc.pathname}>
+        <Routes>
+          <Route path="/" element={<Projects />} />
+          <Route path="/projects/:id" element={<ProjectBoard />} />
+          <Route path="/sections/:id" element={<SectionWorkspace />} />
+          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/knowledge" element={<Knowledge />} />
+          <Route
+            path="*"
+            element={
+              <Empty icon="question" title="Page not found">
+                <Link className="text-violet underline" to="/">
+                  Back to projects
+                </Link>
+              </Empty>
+            }
+          />
+        </Routes>
+        </ErrorBoundary>
+      </main>
+    </div>
+  )
+}

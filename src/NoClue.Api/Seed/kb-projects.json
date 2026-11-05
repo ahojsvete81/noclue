@@ -1,0 +1,98 @@
+[
+  {
+    "id": 1,
+    "name": "Track & trace customer portal",
+    "customer": "Danubia Freight GmbH",
+    "industry": "Logistics",
+    "year": 2024,
+    "summary": "Customer self-service portal for a Vienna-based road and rail freight forwarder: real-time shipment tracking, proof-of-delivery documents, claims and invoice download for about 2,300 business customers. Integrated with SAP S/4HANA (orders, invoices) via OData and with a telematics feed for ETA calculation. Delivered by Ardelin s.r.o. in 14 months with a team of 9; Ardelin has run 2nd/3rd-level support since go-live.",
+    "technologies": ["Azure App Service", "Azure SQL", ".NET 8", "React", "Azure API Management", "SAP S/4HANA OData", "Azure Service Bus", "Okta"],
+    "expertIds": [2, 4, 6, 12, 16],
+    "outcome": "Went live on the agreed date (March 2024). 71 % of tracking calls moved from the call centre to the portal within 6 months; 99.92 % availability in the first support year. Client satisfaction score 9/10.",
+    "referenceApproved": true
+  },
+  {
+    "id": 2,
+    "name": "Carrier integration hub",
+    "customer": "Alpenland Spedition AG",
+    "industry": "Logistics",
+    "year": 2025,
+    "summary": "Central integration platform connecting a Munich-based forwarder with 14 parcel and freight carriers. Normalises booking, label, status and POD messages (REST/JSON, EDIFACT IFTSTA) into one canonical shipment event model, exposed to internal systems and partners through Azure API Management. Delivered by Ardelin GmbH.",
+    "technologies": ["Azure API Management", "Azure Logic Apps", "Azure Functions", "Azure Service Bus", "Azure Event Grid", "EDIFACT", "OpenAPI 3"],
+    "expertIds": [3, 5, 7],
+    "outcome": "Onboarding time for a new carrier reduced from 10 weeks to 3 weeks. Processes about 1.8 million status events per day. Live since May 2025.",
+    "referenceApproved": true
+  },
+  {
+    "id": 3,
+    "name": "SAP event streaming platform",
+    "customer": "Silesia Retail Group a.s.",
+    "industry": "Retail & distribution",
+    "year": 2022,
+    "summary": "Event platform that publishes warehouse and order events from SAP ECC (IDoc) and SAP EWM to downstream systems in near real time, replacing nightly batch files. Includes monitoring, replay and a self-service catalogue of event types.",
+    "technologies": ["Azure Event Hubs", "Azure Functions", "SAP ECC IDoc", "SAP EWM", "Azure Data Explorer", "Terraform"],
+    "expertIds": [2, 12, 7],
+    "outcome": "Stock visibility latency cut from 24 hours to under 2 minutes across 6 distribution centres. Platform reused by the client for three further integrations.",
+    "referenceApproved": true
+  },
+  {
+    "id": 4,
+    "name": "Fleet telematics dashboard",
+    "customer": "Rhein-Main Bus GmbH",
+    "industry": "Public transport",
+    "year": 2026,
+    "summary": "Operational dashboard and data platform for a regional bus operator: vehicle positions, punctuality, energy consumption of the e-bus fleet. Ongoing; go-live of release 2 planned for November 2026.",
+    "technologies": ["Azure IoT Hub", "Azure Stream Analytics", "Azure Data Explorer", "Power BI Embedded", "React"],
+    "expertIds": [2, 7, 15],
+    "outcome": "Release 1 live since April 2026; release 2 in user acceptance testing.",
+    "referenceApproved": true
+  },
+  {
+    "id": 5,
+    "name": "Employee self-service portal",
+    "customer": "Vltava Energie a.s.",
+    "industry": "Energy & utilities",
+    "year": 2025,
+    "summary": "Self-service portal for 6,500 employees of a Czech energy utility: payslips, leave, travel expenses and HR requests, integrated with SAP HCM and ServiceNow. Hosted on Azure; Ardelin provides application support.",
+    "technologies": ["Azure App Service", ".NET 8", "Angular", "SAP HCM", "ServiceNow API", "Azure Key Vault"],
+    "expertIds": [4, 6, 16],
+    "outcome": "Live since February 2025; 88 % of HR requests now raised through the portal. Client has not (yet) agreed to be named as a reference — may only be cited anonymised as 'a Czech energy utility'.",
+    "referenceApproved": false
+  },
+  {
+    "id": 6,
+    "name": "Claims portal for brokers",
+    "customer": "Bohemia Pojišťovna a.s.",
+    "industry": "Insurance",
+    "year": 2023,
+    "summary": "Portal for 900 insurance brokers to submit and track claims, with document upload, OCR and status notifications. Hosted on AWS. Broker identities federated through Okta Customer Identity.",
+    "technologies": ["AWS", "Java 17", "React", "Okta", "Amazon Textract", "PostgreSQL"],
+    "expertIds": [6, 11, 16],
+    "outcome": "Average claim intake time down from 3 days to 4 hours. Live since 2023, support contract renewed in 2025.",
+    "referenceApproved": true
+  },
+  {
+    "id": 7,
+    "name": "ERP data migration",
+    "customer": "Pannonia Agro Kft.",
+    "industry": "Agriculture & food",
+    "year": 2021,
+    "summary": "Migration of master and transaction data from a legacy ERP to SAP S/4HANA for an agricultural cooperative, including data cleansing and reconciliation reports.",
+    "technologies": ["SAP S/4HANA", "SAP Data Services", "Azure SQL", "Power BI"],
+    "expertIds": [12, 10],
+    "outcome": "Migrated 14 years of data with 99.97 % reconciliation accuracy; cut-over completed over one weekend.",
+    "referenceApproved": true
+  },
+  {
+    "id": 8,
+    "name": "Dealer ordering portal (pilot)",
+    "customer": "Elbe Automotive Parts a.s.",
+    "industry": "Automotive",
+    "year": 2024,
+    "summary": "Pilot of a B2B ordering portal for 120 car-parts dealers. Stopped after the pilot phase when the client changed its ERP strategy.",
+    "technologies": ["Azure App Service", "React", "SAP S/4HANA OData", "Azure API Management"],
+    "expertIds": [3, 5],
+    "outcome": "Pilot delivered on time; programme stopped by the client after phase 1 for strategic reasons. Not approved as a reference.",
+    "referenceApproved": false
+  }
+]
