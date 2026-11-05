@@ -127,6 +127,9 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             s.Questions = [];
             s.Status = SectionStatus.Pending;
             s.ReadinessPct = 0;
+            s.AgentState = AgentStates.Queued;
+            s.AgentNote = "Waiting to be drafted";
+            s.AgentUpdatedAt = DateTime.UtcNow;
             s.Version++;
             s.UpdatedAt = DateTime.UtcNow;
             var m = ExpertMatcher.Route(OwnerRule(c, Playbooks.Get(env.ContentRootPath, c.Key)), routing, useLoad: true);
@@ -206,6 +209,9 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
 
             section.Status = SectionStatus.Drafting;
             section.UpdatedAt = DateTime.UtcNow;
+            section.AgentState = AgentStates.Working;
+            section.AgentNote = includeExpertInput ? "Re-drafting the section with the new materials and answers" : "Drafting the section";
+            section.AgentUpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             await events.WriteAsync(projectId, sectionId, "info", $"{section.Title} · drafting");
 
@@ -244,6 +250,9 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             section.Version++;
             section.UpdatedAt = DateTime.UtcNow;
             Readiness.Apply(section);
+            section.AgentState = AgentStates.Idle;
+            section.AgentNote = $"Drafted · {section.ReadinessPct} % ready · {section.Questions.Count(q => q.Status == "open")} open questions";
+            section.AgentUpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
 
             var openQ = section.Questions.Count(q => q.Status == "open");
@@ -272,6 +281,9 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             var s = await db.Sections.FirstAsync(x => x.Id == sectionId, CancellationToken.None);
             s.Status = SectionStatus.Failed;
             s.UpdatedAt = DateTime.UtcNow;
+            s.AgentState = AgentStates.Idle;
+            s.AgentNote = "Drafting failed";
+            s.AgentUpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(CancellationToken.None);
             await events.WriteAsync(projectId, sectionId, "error", $"{s.Title} · drafting failed: {EventWriter.Trim(ex.Message, 300)}");
             return false;

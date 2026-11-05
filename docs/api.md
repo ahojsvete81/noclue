@@ -53,11 +53,11 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | PUT | `/sections/{id}/content` | `{ content, author }` | manual edit by the expert; `version++`; event |
 | POST | `/sections/{id}/files` | multipart `file`, `uploadedBy` | `FileSummary`; kind `material`, `sectionId` set; event |
 | POST | `/sections/{id}/items/{key}/approve` | `{ author }` | item state → `approved`; readiness recomputed (`Readiness.Apply`); event |
-| POST | `/sections/{id}/questions/{qid}/answer` | `{ answer, author }` | question → `answered`; if it has `itemKey`, that item → `sourced` with source `{ kind: "expert", ref: "expert:<author>", quote: answer }`; readiness recomputed; event |
+| POST | `/sections/{id}/questions/{qid}/answer` | `{ answer, author }` | (agents track) question → `answered`, sets `answeredBy`, `answeredAt`, `agentVerdict = pending`. Items and readiness do **not** change: the agent reviews the answer (debounced ~5 s, see *Answer review*) and proposes a change. Closes the person's "Answer N questions in …" task when they have no open questions left in the section. Event. Returns `Section`. |
 | POST | `/sections/{id}/assign` | `{ expertId }` | changes `ownerExpertId`; event |
 | POST | `/sections/{id}/approve` | `{ author }` | status → `approved`; event |
-| POST | `/patches/{id}/accept` | `{ author }` | applies `newContent` (if not null) and `itemUpdates` (by key: state, note, sources); `version++`; readiness recomputed; patch `accepted`; event. 409 if `baseVersion != section.version`. |
-| POST | `/patches/{id}/reject` | `{ author }` | patch `rejected` |
+| POST | `/patches/{id}/accept` | `{ author }` | applies `newContent` (if not null) and `itemUpdates` (by key: state, note, sources); `version++`; readiness recomputed; patch `accepted`; event. For `origin = answers` also one event per item change with its `reason` ("Offer validity → sourced: …"). 409 if `baseVersion != section.version` or status is not `proposed` (e.g. `superseded`). |
+| POST | `/patches/{id}/reject` | `{ author }` | patch `rejected`; for `origin = answers` the answers stay recorded (verdict stays `used`); event |
 | GET | `/tasks?expertId=` | – | `TaskView[]` (all when expertId missing) |
 | POST | `/tasks/{id}/done` | – | task `done` |
 | GET/POST | `/kb/experts` | `Expert` | list / create |
@@ -72,9 +72,32 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | Method | Route | Body | Returns / effect |
 |---|---|---|---|
 | GET | `/llm/ping` | – | `{ ok, model, reply, ms }` |
-| POST | `/projects/{id}/analyze` | – | 202 `{ started: true }`. Background run: project `analyzing` → `analyzed` / `failed`. Assigns section owners (expert matcher), drafts every section (items, content, questions), readiness via `Readiness.Apply`, creates one `TaskItem` per section that still needs its expert. Writes `AgentEvent`s all along. Re-running resets sections and tasks. |
+| POST | `/projects/{id}/analyze` | – | 202 `{ started: true }`. Background run: project `analyzing` → `analyzed` / `failed`. Assigns section owners (expert matcher), drafts every section (items, content, questions), readiness via `Readiness.Apply`, routes questions (playbook contributors, else owner: `assigneeExpertId`, `assigneeReason`) and creates tasks per section and person: owner "Complete <section>", contributors "Answer N questions in <section>". Writes `AgentEvent`s all along. Re-running resets sections and tasks. |
 | POST | `/sections/{id}/analyze` | – | 202; re-drafts one section (uses uploaded materials too) |
+| POST | `/sections/{id}/review-answers` | – | 202 `{ started: true }`. Reviews the section's pending answers now (no debounce). Manual fallback. |
 | POST | `/sections/{id}/chat` | `{ author, message }` | `ChatResult`. The assistant may call `propose_patch`; the patch is stored as `proposed` and never applied without `/patches/{id}/accept`. |
+
+### Answer review (agents track)
+
+After an answer the section shows `agentState`: `queued` ("Waiting a few seconds for more answers…") → `working`
+("Reviewing 2 answers from …") → `idle` with `agentNote` = one-line outcome ("Used 1 answer, asked 1 follow-up, change #2
+waiting for acceptance"). All pending answers of a section are coalesced into one run; answers arriving during a run
+trigger one more run. Drafting also sets `agentState` (`queued` "Waiting to be drafted" → `working` → `idle`).
+
+Per reviewed answer (`SectionQuestion`): `agentVerdict` `used` | `insufficient` | `conflict`, `agentNote` (one sentence for
+the user: what the agent did and why), `patchId` (for `used`). For `insufficient` / `conflict` the agent adds a
+**follow-up question** right away: `followUpOf` = original question id, same `itemKey`, `assigneeExpertId` = the expert who
+answered (by `answeredBy` name, else the original assignee); that person's "Answer N questions in …" task is (re)opened.
+
+Content / item changes come as **one** `SectionPatch` with `origin = answers`, `questionIds` (the used answers),
+`baseVersion = section.version`, each `itemUpdates[].reason` filled. Sources cite the answer as
+`{ kind: "expert", ref: "expert:<name>", quote: <verbatim part of the answer> }`. An older still-`proposed` `answers` patch
+of the section becomes `superseded`. "I don't know" / "no" answers never make an item `sourced`. When an answer affects
+another section the trace gets an `info` event "Affects <section title>: <note>".
+
+New fields: `Section.agentState | agentNote | agentUpdatedAt`; `SectionQuestion.answeredBy | answeredAt | agentVerdict |
+agentNote | patchId | followUpOf` (plus `assigneeExpertId | assigneeReason` from playbook routing);
+`SectionPatch.origin | questionIds`, status `superseded`; `ItemUpdate.reason`.
 
 ## Rules every track keeps
 

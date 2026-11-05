@@ -129,6 +129,8 @@ export const api = {
     post<Section>(`/sections/${id}/questions/${encodeURIComponent(qid)}/answer`, { answer, author }),
   assign: (id: number, expertId: number) => post<Section>(`/sections/${id}/assign`, { expertId }),
   approveSection: (id: number, author: string) => post<Section>(`/sections/${id}/approve`, { author }),
+  /** Ask the agent to review pending answers now (202) */
+  reviewAnswers: (id: number) => post<unknown>(`/sections/${id}/review-answers`),
   analyzeSection: (id: number) => post<AnalyzeResult>(`/sections/${id}/analyze`),
   chat: (id: number, message: string, author: string) => post<ChatResult>(`/sections/${id}/chat`, { author, message }),
 

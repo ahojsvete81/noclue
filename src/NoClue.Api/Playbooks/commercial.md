@@ -2,17 +2,17 @@
 key: commercial
 title: Commercial offer
 version: 1
-learnedFrom: "Hackathon v1, hand-written by finance; modelled on the Danubia Freight fixed-price offer, the Ardelin rate card 2026/27 and the standard terms v4.2"
+learnedFrom: "Hackathon v1, hand-written; modelled on the Ardelin rate card 2026/27, the standard terms v4.2 and the Hofmann Menü-Manufaktur data warehouse tender"
 owner:
-  roles: [commercial_controller]
-  fallbackRoles: [bid_manager]
+  roles: [bid_manager]
+  fallbackRoles: [project_manager]
   skills: { commercial.pricing: 2 }
   prefer: [free_capacity]
-  maxSectionsPerExpert: 2
+  maxSectionsPerExpert: 4
 contributors:
   - items: [effort]
     roles: [project_manager]
-    fallbackRoles: [delivery_lead]
+    fallbackRoles: [solution_architect]
     skills: { delivery.planning: 2 }
     prefer: [same_industry, same_technology, free_capacity]
     why: "Effort must be the project manager's approved estimate, identical to the Delivery resource plan"
@@ -87,11 +87,11 @@ internal block marked "Internal – not for submission". Never put margin or ris
 
 | Item | Sourced when | Drafted when | Missing when |
 |---|---|---|---|
-| pricing-model | It follows the RFP's mandated format and the rate card pricing rules, and the commercial controller confirmed it | Model chosen by you from the RFP format | The RFP requires a model the rate card rules do not cover (e.g. outcome-based) and nobody decided |
+| pricing-model | It follows the RFP's mandated format and the rate card pricing rules, and the bid manager confirmed it | Model chosen by you from the RFP format | The RFP requires a model the rate card rules do not cover (e.g. outcome-based) and nobody decided |
 | effort | Effort per role comes from the project manager's approved estimate or an uploaded estimate, identical to *Delivery* | Never draft effort | No estimate available |
-| total | Every line is effort × rate-card rate with discount and premium per the pricing rules, the total equals the sum, all inputs are sourced, and the controller approved it | The calculation is complete from sourced effort and rates but not yet approved (note CFO sign-off above the threshold) | Effort or a rate is missing: show the formula with **[TBD]**, never a number |
-| payment-terms | Standard terms apply and the RFP does not deviate, or the controller confirmed our response to the client's terms | The RFP deviates and our response is taken from the negotiation playbook but not approved | The client's terms fall into the playbook's "never accept" column and nobody decided |
-| validity | The RFP's required validity is within our standard, or the controller confirmed a longer one | The RFP requires longer validity than our standard and we propose to accept it, unconfirmed | Validity would run beyond the rate card's validity and nobody decided on indexation |
+| total | Every line is effort × rate-card rate with discount and premium per the pricing rules, the total equals the sum, all inputs are sourced, and the bid manager approved it | The calculation is complete from sourced effort and rates but not yet approved (note CFO sign-off above the threshold) | Effort or a rate is missing: show the formula with **[TBD]**, never a number |
+| payment-terms | Standard terms apply and the RFP does not deviate, or the bid manager confirmed our response to the client's terms | The RFP deviates and our response is taken from the negotiation playbook but not approved | The client's terms fall into the playbook's "never accept" column and nobody decided |
+| validity | The RFP's required validity is within our standard, or the bid manager confirmed a longer one | The RFP requires longer validity than our standard and we propose to accept it, unconfirmed | Validity would run beyond the rate card's validity and nobody decided on indexation |
 
 All five items are decision items: the RFP tells us the format and the client's wishes; every price, effort and
 term in this section is an Ardelin commitment.
@@ -124,7 +124,7 @@ term in this section is an Ardelin commitment.
 ## Working with the expert
 
 Build the price from the rate card and the project manager's estimate, and present the internal build-up and the
-client-facing tables side by side so the controller can approve in one step. Ask the project manager only for
-effort, and the controller only for decisions (model, premium, payment and validity positions). If the total is far
+client-facing tables side by side so the bid manager can approve in one step. Ask the project manager only for
+effort, and the bid manager only for decisions (model, premium, payment and validity positions). If the total is far
 above or below the client's indicative budget, say so internally and ask whether to revisit scope or premium; do not
 change numbers yourself.

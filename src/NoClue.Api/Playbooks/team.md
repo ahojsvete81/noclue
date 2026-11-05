@@ -2,24 +2,19 @@
 key: team
 title: Team & organisation
 version: 1
-learnedFrom: "Hackathon v1, hand-written by the delivery office; modelled on the team sections of the Danubia Freight and Silesia Retail Group proposals, the company profile and the project governance model"
+learnedFrom: "Hackathon v1, hand-written; modelled on the company profile and the project governance model"
 owner:
-  roles: [delivery_lead]
-  fallbackRoles: [project_manager]
+  roles: [project_manager]
+  fallbackRoles: [bid_manager]
   skills: { delivery.leadership: 2 }
   prefer: [same_industry, free_capacity, rfp_language]
-  maxSectionsPerExpert: 2
+  maxSectionsPerExpert: 4
 contributors:
   - items: [contracting-entity]
-    roles: [legal_counsel]
+    roles: [bid_manager]
     skills: { legal.contracts: 2 }
     prefer: [rfp_language]
     why: "The signing entity determines governing law and must match the Legal remarks"
-  - items: [governance-structure]
-    roles: [project_manager]
-    skills: { delivery.planning: 2 }
-    prefer: [same_industry, free_capacity]
-    why: "Governance bodies and meeting rhythm must match the delivery plan the project manager owns"
 decisionItems: [contracting-entity, named-experts, availability]
 inputs:
   rfp: [team, organisation, CV, key personnel, named experts, project manager, solution architect, security lead, must speak, language, on-site, availability, replacement, subcontractor, steering committee, governance]
@@ -39,7 +34,7 @@ RFP's role and language requirements and check CVs; a famous name who is not ava
 ```markdown
 ### Contracting entity
 One paragraph: entity name, registered office, registration number; delivery centres involved; any internal
-subcontractor (Ardelin Services s.r.o.) named as such.
+subcontractor (a group delivery company) named as such.
 
 ### Key people
 | Project role | Name | Ardelin function | Location | Languages | Relevant experience | Allocation |
@@ -69,7 +64,7 @@ Length: one to two pages plus CVs.
 - **Routing result:** the experts assigned to this project's sections (owners and backups) – the only source of
   names. Use their role, skills, languages, allocation and `availableFrom` as recorded.
 - **Knowledge base:** the company profile (contracting entities and their use per country, delivery centres; never
-  contract through Ardelin Services s.r.o.), the delivery framework (standard roles) and the governance model
+  contract through a delivery-only group company), the delivery framework (standard roles) and the governance model
   (bodies, frequencies, escalation).
 - **Past projects:** experience lines for each person come from the past projects they worked on (`expertIds`),
   only approved references by name.
@@ -79,8 +74,8 @@ Length: one to two pages plus CVs.
 
 | Item | Sourced when | Drafted when | Missing when |
 |---|---|---|---|
-| contracting-entity | The entity follows from the company profile's rule for the client's country, or legal counsel confirmed it | Chosen by country rule but the client operates in several countries or the RFP is unclear | The client's country or legal seat is unknown |
-| named-experts | Each person comes from the routing result and the delivery lead confirmed them for the role | Names taken from the routing result, not yet confirmed | A role the RFP requires (e.g. with CV) has no routed person |
+| contracting-entity | The entity follows from the company profile's rule for the client's country, or the bid manager confirmed it | Chosen by country rule but the client operates in several countries or the RFP is unclear | The client's country or legal seat is unknown |
+| named-experts | Each person comes from the routing result and the project manager confirmed them for the role | Names taken from the routing result, not yet confirmed | A role the RFP requires (e.g. with CV) has no routed person |
 | responsibilities | Derived from the delivery framework roles and the client responsibilities quoted in the RFP | Generic split of responsibilities | – (always at least drafted) |
 | governance-structure | The governance model is adapted to the RFP and Ardelin members are named | Bodies listed but members or frequency not yet confirmed | – |
 | availability | The delivery lead confirmed each named expert's allocation from the project start | Availability read only from allocation and `availableFrom` data | A named expert is available only after the project start, or their free capacity is below what the plan needs |
@@ -94,7 +89,7 @@ client are Ardelin decisions, whatever the RFP asks for.
 - availability: "<name> is <x> % allocated and available from <date>; the project starts on <start date>. Can we
   commit <n> days per week from the start, and who is the backup?"
 - contracting-entity: "The client is in <country>, so the company profile points to <entity>. Do we contract
-  through <entity>, with Ardelin Services s.r.o. as internal subcontractor?"
+  through <entity>, with <group delivery company> as internal subcontractor?"
 - governance-structure: "Can you confirm the Ardelin members of the steering committee and project board:
   <names>?"
 - responsibilities: "Is anything in this split of responsibilities wrong for this client: <list>?"
@@ -107,13 +102,13 @@ client are Ardelin decisions, whatever the RFP asks for.
   meet it, say so and ask; do not drop the requirement.
 - An expert whose `availableFrom` is after the project start can be a reviewer, not a key person.
 - Team size and roles must match the *Delivery* resource plan and the *Commercial* effort.
-- Ardelin Services s.r.o. never contracts with clients; mention it only as an internal delivery centre.
+- A delivery-only group company never contracts with clients; mention it only as an internal delivery centre.
 - Do not put internal allocation percentages for other clients into the proposal; state availability for this
   project.
 
 ## Working with the expert
 
 Propose the key-people table from the routing result, with the deciding factors (role, skills, experience,
-languages, free capacity) visible, so the delivery lead can confirm or swap a person in one answer. If the delivery
+languages, free capacity) visible, so the project manager can confirm or swap a person in one answer. If the delivery
 lead names someone not in the routing result, ask for the person's role and availability and add them with the
 delivery lead as source. Keep CVs as attachments; offer to write a three-line profile per person from the bio.

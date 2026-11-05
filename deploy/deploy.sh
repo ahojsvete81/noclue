@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 RG=NoClue
 APP=noclue-bycuo
 
-(cd web && npm ci --no-audit --no-fund && npm run build)
+# npm ci deletes node_modules, which fails while a Vite dev server holds native modules; install only when missing
+(cd web && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build)
 rm -rf .publish
 NOCLUE_BUILD=publish dotnet publish src/NoClue.Api -c Release -o .publish/app
 mkdir -p .publish/app/wwwroot && cp -r web/dist/. .publish/app/wwwroot/

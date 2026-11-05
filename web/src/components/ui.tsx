@@ -116,12 +116,14 @@ export function CardHeader({ title, icon, right, sub }: { title: ReactNode; icon
   )
 }
 
-export function Empty({ icon = 'info', title, children, className }: { icon?: string; title: string; children?: ReactNode; className?: string }) {
+export function Empty({ icon = 'info', art, title, children, className }: { icon?: string; art?: ReactNode; title: string; children?: ReactNode; className?: string }) {
   return (
     <div className={cx('flex flex-col items-center justify-center gap-2 px-6 py-10 text-center', className)}>
-      <div className="grid size-10 place-items-center rounded-full bg-sunken text-faint">
-        <Icon name={icon} className="size-5" />
-      </div>
+      {art ?? (
+        <div className="grid size-10 place-items-center rounded-full bg-sunken text-faint">
+          <Icon name={icon} className="size-5" />
+        </div>
+      )}
       <div className="font-medium">{title}</div>
       {children && <div className="max-w-sm text-[13px] text-muted">{children}</div>}
     </div>

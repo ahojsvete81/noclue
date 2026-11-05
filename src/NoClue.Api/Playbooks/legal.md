@@ -2,29 +2,24 @@
 key: legal
 title: Legal remarks
 version: 1
-learnedFrom: "Hackathon v1, hand-written by legal; modelled on the Ardelin standard terms v4.2, the contract negotiation playbook and the legal remarks of the Danubia Freight and Alpenland Spedition proposals"
+learnedFrom: "Hackathon v1, hand-written; modelled on the Ardelin standard terms v4.2 and the contract negotiation playbook"
 owner:
-  roles: [legal_counsel]
+  roles: [bid_manager]
+  fallbackRoles: [project_manager]
   skills: { legal.contracts: 2 }
   prefer: [rfp_language, free_capacity]
-  maxSectionsPerExpert: 2
+  maxSectionsPerExpert: 4
 contributors:
   - items: [data-protection]
-    roles: [security_architect]
-    fallbackRoles: [legal_counsel]
+    roles: [solution_architect]
     skills: { legal.gdpr: 2, security.compliance: 2 }
     prefer: [free_capacity]
-    why: "The negotiation playbook requires Legal and the security architect to review a client DPA; audit rights and sub-processors touch the ISMS"
-  - items: [payment-deviation]
-    roles: [commercial_controller]
-    skills: { commercial.pricing: 2 }
-    prefer: [free_capacity]
-    why: "Payment fallbacks need CFO approval and a price uplift that the commercial controller calculates"
+    why: "The negotiation playbook requires the bid lead and the solution architect to review a client DPA; audit rights and sub-processors touch the ISMS"
   - items: [penalties]
-    roles: [delivery_lead]
+    roles: [project_manager]
     skills: { delivery.risk: 2 }
     prefer: [same_industry, free_capacity]
-    why: "Delay-penalty fallbacks need the delivery lead's sign-off that the plan can carry them"
+    why: "Delay-penalty fallbacks need the project manager's sign-off that the plan can carry them"
 decisionItems: [liability, ip-rights, payment-deviation, penalties, data-protection, governing-law]
 inputs:
   rfp: [contract terms, liability, limitation, indirect damages, lost profit, intellectual property, pre-existing, source code, exclusive, payment, invoice, retention, penalty, contractual penalty, service-level, warranty, acceptance, data processing agreement, sub-processor, audit, governing law, courts, termination, insurance, deviations]
@@ -73,8 +68,8 @@ Length: one to two pages. Proposed wording must be ready to paste into the contr
   acceptable without approval, which fallback needs whose approval, what we never accept, the insurance check).
 - **Method:** for every client clause: quote it → compare with the standard term → find the playbook column →
   state our position (standard, or fallback with the approver) → write the proposed wording.
-- **Company profile:** the contracting entity sets the default law (Ardelin s.r.o.: Czech law, Prague; Ardelin
-  GmbH: German law, Munich).
+- **Company profile:** the contracting entity sets the default law (Ardelin Holdings AG, Steinhausen, or the group
+  company the profile names for the client's country).
 - **Other sections:** none required. Express caps as a percentage of the contract value, not as an amount; if
   *Commercial* is sourced, check that payment terms there match this section.
 
@@ -82,15 +77,15 @@ Length: one to two pages. Proposed wording must be ready to paste into the contr
 
 | Item | Sourced when | Drafted when | Missing when |
 |---|---|---|---|
-| liability | The client clause is quoted and is within our standard cap, or legal counsel confirmed our position (and Legal + CFO approved any fallback) | Our position is taken from the standard terms or playbook against a stricter client clause, not yet confirmed by legal | The client's liability clause was not found, or it demands something in the "never accept" column and nobody has decided |
+| liability | The client clause is quoted and is within our standard cap, or the bid manager confirmed our position (and Legal + CFO approved any fallback) | Our position is taken from the standard terms or playbook against a stricter client clause, not yet confirmed by legal | The client's liability clause was not found, or it demands something in the "never accept" column and nobody has decided |
 | ip-rights | The client clause is compatible with the standard (pre-existing Ardelin components stay ours), or legal confirmed our position | We propose the standard or the playbook fallback, unconfirmed | The client demands transfer of pre-existing components or tools and no position is approved |
-| payment-deviation | The client terms match our standard, or the controller and legal confirmed our response (with CFO approval where needed) | Response taken from the playbook, approval pending | The client's terms fall into "never accept" (e.g. payment only after final acceptance of the whole project) and nobody decided |
-| penalties | Penalties and credits are capped within the standard, or legal and the delivery lead approved a fallback | Our proposed caps are from the playbook, approval pending | Penalties are uncapped or apply to delays caused by the client, and no position is approved |
-| data-protection | The client accepts our DPA, or Legal and the security architect reviewed the client DPA and confirmed our position | Client DPA referenced but not yet reviewed | A client DPA is required but not available, or it contains unlimited liability for data protection breaches |
+| payment-deviation | The client terms match our standard, or the bid manager confirmed our response (with CFO approval where needed) | Response taken from the playbook, approval pending | The client's terms fall into "never accept" (e.g. payment only after final acceptance of the whole project) and nobody decided |
+| penalties | Penalties and credits are capped within the standard, or legal and the project manager approved a fallback | Our proposed caps are from the playbook, approval pending | Penalties are uncapped or apply to delays caused by the client, and no position is approved |
+| data-protection | The client accepts our DPA, or the bid manager and the solution architect reviewed the client DPA and confirmed our position | Client DPA referenced but not yet reviewed | A client DPA is required but not available, or it contains unlimited liability for data protection breaches |
 | governing-law | Law and venue are within our standard for the contracting entity, or legal confirmed the fallback | Law or venue in the fallback column, approval pending | Law outside the EU, or the clause was not found |
 
 All six items are decision items: the RFP states the client's terms; whether Ardelin accepts them is always a legal
-position that needs the standard terms, the playbook or legal counsel behind it.
+position that needs the standard terms, the playbook or the bid manager behind it.
 
 ## Questions to ask
 
@@ -123,7 +118,7 @@ position that needs the standard terms, the playbook or legal counsel behind it.
 ## Working with the expert
 
 Prepare the full clause-by-clause comparison (client clause, standard term, playbook column, proposed position and
-wording) so that legal counsel can approve or change each row in one pass. Route data protection to the security
-architect, payment to the commercial controller and penalties to the delivery lead, each with the clause quoted.
-Never soften or strengthen a position legal counsel has confirmed; if two experts' answers conflict, show both to
-legal counsel and ask which one stands.
+wording) so that the bid manager can approve or change each row in one pass. Route data protection to the security
+architect, payment to the bid manager and penalties to the project manager, each with the clause quoted.
+Never soften or strengthen a position the bid manager has confirmed; if two experts' answers conflict, show both to
+the bid manager and ask which one stands.

@@ -29,7 +29,7 @@
   {
     "key": "understanding", "number": "2", "order": 2, "title": "Understanding of requirements",
     "content": "Situation, objectives, scope as we understand it", "sourceInProcess": "analysis + client Q&A answers", "filledBy": "Agent",
-    "fillMode": "generated", "ownerRole": "bid_manager", "requiredSkills": ["analysis.requirements"],
+    "fillMode": "generated", "ownerRole": "solution_architect", "requiredSkills": ["analysis.requirements"],
     "knowledgeTags": [],
     "dependsOn": [],
     "checklist": [
@@ -73,7 +73,7 @@
   {
     "key": "team", "number": "5", "order": 5, "title": "Team & organisation",
     "content": "Ardelin entity, named experts, roles, governance", "sourceInProcess": "reference match + routing", "filledBy": "Deterministic + expert",
-    "fillMode": "computed", "ownerRole": "delivery_lead", "requiredSkills": ["delivery.leadership"],
+    "fillMode": "computed", "ownerRole": "project_manager", "requiredSkills": ["delivery.leadership"],
     "knowledgeTags": ["company_profile"],
     "dependsOn": ["delivery"],
     "checklist": [
@@ -87,7 +87,7 @@
   {
     "key": "references", "number": "6", "order": 6, "title": "References & credentials",
     "content": "Matching references with relevance statement", "sourceInProcess": "reference match", "filledBy": "Agent, verified by expert",
-    "fillMode": "generated", "ownerRole": "presales_consultant", "requiredSkills": ["presales.references"],
+    "fillMode": "generated", "ownerRole": "solution_architect", "requiredSkills": ["presales.references"],
     "knowledgeTags": ["reference", "certificate"],
     "dependsOn": [],
     "checklist": [
@@ -101,7 +101,7 @@
   {
     "key": "commercial", "number": "7", "order": 7, "title": "Commercial offer",
     "content": "Pricing model, total, payment terms, validity", "sourceInProcess": "pricing (sum)", "filledBy": "Deterministic, approved by owner",
-    "fillMode": "computed", "ownerRole": "commercial_controller", "requiredSkills": ["commercial.pricing"],
+    "fillMode": "computed", "ownerRole": "bid_manager", "requiredSkills": ["commercial.pricing"],
     "knowledgeTags": ["rate_card", "terms"],
     "dependsOn": ["delivery"],
     "checklist": [
@@ -128,7 +128,7 @@
   {
     "key": "risks", "number": "9", "order": 9, "title": "Risks & mitigation",
     "content": "Top risks with countermeasures", "sourceInProcess": "analysis + review", "filledBy": "Agent → expert",
-    "fillMode": "generated", "ownerRole": "delivery_lead", "requiredSkills": ["delivery.risk"],
+    "fillMode": "generated", "ownerRole": "project_manager", "requiredSkills": ["delivery.risk"],
     "knowledgeTags": ["risk", "method"],
     "dependsOn": ["solution", "delivery"],
     "checklist": [
@@ -142,7 +142,7 @@
   {
     "key": "legal", "number": "10", "order": 10, "title": "Legal remarks",
     "content": "Deviations from client T&Cs", "sourceInProcess": "contributions (legal)", "filledBy": "Legal expert",
-    "fillMode": "contributed", "ownerRole": "legal_counsel", "requiredSkills": ["legal.contracts"],
+    "fillMode": "contributed", "ownerRole": "bid_manager", "requiredSkills": ["legal.contracts"],
     "knowledgeTags": ["terms"],
     "dependsOn": [],
     "checklist": [

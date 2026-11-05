@@ -1,6 +1,7 @@
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Header } from './components/Header'
+import { NoClueLogo } from './components/NoClueLogo'
 import { Empty } from './components/ui'
 import Knowledge from './pages/Knowledge'
 import ProjectBoard from './pages/ProjectBoard'
@@ -24,7 +25,7 @@ export default function App() {
           <Route
             path="*"
             element={
-              <Empty icon="question" title="Page not found">
+              <Empty art={<NoClueLogo className="mb-2 size-40" />} title="Page not found — no clue where that is">
                 <Link className="text-violet underline" to="/">
                   Back to projects
                 </Link>

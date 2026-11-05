@@ -267,3 +267,46 @@ body {
 
 /* playbook bodies contain long markdown skeletons in code fences */
 .md pre code { white-space: pre-wrap; word-break: break-word; }
+
+/* ---------- NoClue logo (components/NoClueLogo.tsx, same as public/noclue-logo.svg) ---------- */
+.nc-anim .nc-bulb, .nc-anim .nc-eye, .nc-anim .nc-q, .nc-anim .nc-bubble, .nc-anim .nc-rays { transform-box: fill-box; }
+.nc-glow, .nc-shine, .nc-rays { opacity: 0; }
+.nc-anim .nc-bulb { transform-origin: 50% 100%; animation: nc-tilt 6s ease-in-out infinite; }
+.nc-anim .nc-look { animation: nc-look 6s ease-in-out infinite; }
+.nc-anim .nc-eye { transform-origin: center; animation: nc-blink 6s infinite; }
+.nc-anim .nc-bubble { animation: nc-float 3s ease-in-out infinite; }
+.nc-anim .nc-q { transform-origin: 50% 85%; animation: nc-wiggle 1.5s ease-in-out infinite; }
+.nc-anim .nc-dot1 { animation: nc-dot 3s ease-in-out infinite; }
+.nc-anim .nc-dot2 { animation: nc-dot 3s ease-in-out 0.25s infinite; }
+.nc-anim .nc-glow, .nc-anim .nc-shine { animation: nc-aha 6s ease-in-out infinite; }
+.nc-anim .nc-rays { transform-origin: 100% 100%; animation: nc-rays 6s ease-out infinite; }
+@keyframes nc-tilt { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-4deg) } 55% { transform: rotate(1.5deg) } 75% { transform: rotate(-1.5deg) } }
+@keyframes nc-look { 0%, 15%, 50%, 100% { transform: translate(0, 0) } 22%, 42% { transform: translate(1.6px, -1.6px) } }
+@keyframes nc-blink { 0%, 8%, 12%, 84%, 88%, 100% { transform: scaleY(1) } 10%, 86% { transform: scaleY(0.12) } }
+@keyframes nc-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-2.5px) } }
+@keyframes nc-wiggle { 0%, 100% { transform: rotate(-9deg) } 50% { transform: rotate(9deg) } }
+@keyframes nc-dot { 0%, 100% { opacity: 0.35 } 40% { opacity: 1 } }
+/* the "aha" moment: lights up, flickers, then goes dark again — no clue after all */
+@keyframes nc-aha { 0%, 54% { opacity: 0 } 57% { opacity: 0.9 } 59% { opacity: 0.15 } 61%, 74% { opacity: 1 } 88%, 100% { opacity: 0 } }
+@keyframes nc-aha-soft { 0%, 50% { opacity: 0 } 62%, 74% { opacity: 1 } 90%, 100% { opacity: 0 } }
+@keyframes nc-rays { 0%, 60% { opacity: 0; transform: scale(0.6) } 64% { opacity: 1; transform: scale(1) } 76% { opacity: 1 } 86%, 100% { opacity: 0; transform: scale(1.1) } }
+@media (prefers-reduced-motion: reduce) {
+  .nc-anim .nc-glow, .nc-anim .nc-shine { animation-name: nc-aha-soft; }
+  .nc-anim .nc-q { animation-duration: 3s; }
+}
+
+/* "Used in proposed change #N" → flash the patch card */
+.patch-flash {
+  animation: patchFlash 1.7s ease-out;
+}
+@keyframes patchFlash {
+  0%, 30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 55%, transparent), var(--shadow-lg); }
+  100% { box-shadow: 0 0 0 0 transparent, var(--shadow-lg); }
+}
+.q-flash {
+  animation: qFlash 1.7s ease-out;
+}
+@keyframes qFlash {
+  0%, 30% { background: color-mix(in srgb, var(--violet) 14%, transparent); }
+  100% { background: transparent; }
+}

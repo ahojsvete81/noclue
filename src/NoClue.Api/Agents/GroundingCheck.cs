@@ -7,7 +7,7 @@ namespace NoClue.Api.Agents;
 /// Deterministic audit of what the model claims (items, states, sources). Errors are collected for one correction
 /// round; the normalised result already carries the downgrades, so after the correction round it is applied as is.
 /// </summary>
-public sealed class GroundingCheck(KnowledgeContext ctx, IReadOnlyCollection<string> expertTexts, int? sectionId, IReadOnlyCollection<string>? decisionItems = null)
+public sealed class GroundingCheck(KnowledgeContext ctx, IReadOnlyCollection<string> expertTexts, int? sectionId, IReadOnlyCollection<string>? decisionItems = null, bool expertQuoteRequired = false)
 {
     public const string NeedsDecisionNote = "needs expert decision";
     public List<string> Errors { get; } = [];
@@ -83,8 +83,9 @@ public sealed class GroundingCheck(KnowledgeContext ctx, IReadOnlyCollection<str
                 src.Ref = $"kb_project:{pid}";
                 return (src, null);
             case "expert":
-                if (ParseId(rf) is { } eid && ctx.Experts.Any(e => e.Id == eid)) { src.Ref = $"expert:{eid}"; return (src, null); }
+                if (!expertQuoteRequired && ParseId(rf) is { } eid && ctx.Experts.Any(e => e.Id == eid)) { src.Ref = $"expert:{eid}"; return (src, null); }
                 if (src.Quote is not null && expertTexts.Any(t => KnowledgeSearch.ContainsQuote(t, src.Quote))) return (src, null);
+                if (expertQuoteRequired) return (null, $"expert source '{rf}' needs a quote copied verbatim from one of the answers");
                 return (null, $"expert source '{rf}' must be an existing expert id (expert:<id>) or quote an expert's own statement verbatim");
             default:
                 return (null, $"unknown source kind '{kind}' (use rfp, material, kb_document, kb_project, expert)");

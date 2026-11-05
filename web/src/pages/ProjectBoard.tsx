@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   CardHeader,
+  Chip,
   Empty,
   ErrorBox,
   FillModeTag,
@@ -41,6 +42,7 @@ export default function ProjectBoard() {
       if (d?.project.status === 'analyzing') return 2000
       if (Date.now() - kickedAt < 15_000) return 1000
       if (d?.sections.some((s) => s.status === 'drafting')) return 2000
+      if (d?.sections.some((s) => s.agentState === 'queued' || s.agentState === 'working')) return 2000
       return 15_000
     },
   })
@@ -295,12 +297,13 @@ function SectionTable({ sections, live }: { sections: Section[]; live: boolean }
                 const b = breakdown(s.items)
                 const owner = expertById(s.ownerExpertId)
                 const openQ = s.questions.filter((x) => x.status === 'open').length
+                const busyAgent = s.agentState === 'queued' || s.agentState === 'working'
                 const helpers = [...new Set(s.questions.map((x) => x.assigneeExpertId).filter((x): x is number => x != null && x !== s.ownerExpertId))]
                 return (
                   <tr
                     key={s.id}
                     onClick={() => nav(`/sections/${s.id}`)}
-                    className={cx('group cursor-pointer border-b border-line transition last:border-0 hover:bg-sunken/60', s.status === 'drafting' && 'bg-violet-soft/30')}
+                    className={cx('group cursor-pointer border-b border-line transition last:border-0 hover:bg-sunken/60', (s.status === 'drafting' || busyAgent) && 'bg-violet-soft/30')}
                   >
                     <td className="py-3 pl-4">
                       <Mono className="text-[13px] text-muted">{s.number}</Mono>
@@ -314,7 +317,7 @@ function SectionTable({ sections, live }: { sections: Section[]; live: boolean }
                       <FillModeTag mode={s.fillMode} />
                     </td>
                     <td className="py-3 pr-5">
-                      <ReadinessBar b={b} pct={s.readinessPct} size="sm" live={live && s.status === 'drafting'} />
+                      <ReadinessBar b={b} pct={s.readinessPct} size="sm" live={(live && s.status === 'drafting') || busyAgent} />
                     </td>
                     <td className="py-3">
                       <ItemCounts c={b.counts} />
@@ -347,7 +350,14 @@ function SectionTable({ sections, live }: { sections: Section[]; live: boolean }
                       )}
                     </td>
                     <td className="py-3">
-                      <SectionStatusChip status={s.status} />
+                      <div className="flex items-center gap-2">
+                        <SectionStatusChip status={s.status} />
+                        {(s.agentState === 'queued' || s.agentState === 'working') && (
+                          <Chip tone="violet" dot pulse title={s.agentNote ?? 'Agent is reviewing answers'}>
+                            Agent
+                          </Chip>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 pr-4 text-right">
                       {openQ > 0 ? (

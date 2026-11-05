@@ -4,7 +4,8 @@ import Markdown from 'react-markdown'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 import { api } from '../api/client'
-import type { ChatMessage, Playbook, SectionDetail, SectionPatch, SectionQuestion } from '../api/types'
+import type { ChatMessage, Playbook, SectionDetail, SectionPatch } from '../api/types'
+import { agentBusy, AgentStrip, AnswerProposalsCard, QuestionsCard } from '../components/AnswerReview'
 import { FileDrop, FileList } from '../components/FileDrop'
 import { PatchCard } from '../components/PatchCard'
 import { DecisionBadge, PlaybookBody, RoutingSummary, usePlaybook } from '../components/Playbook'
@@ -41,9 +42,10 @@ export default function SectionWorkspace() {
     enabled: Number.isFinite(id),
     refetchInterval: (query) => {
       const d = query.state.data as SectionDetail | undefined
-      if (d?.section.status === 'drafting' || d?.section.status === 'pending' && Date.now() - kickedAt < 120_000) return 2000
+      if (d && agentBusy(d.section)) return 1500
+      if (d?.section.status === 'drafting' || (d?.section.status === 'pending' && Date.now() - kickedAt < 120_000)) return 2000
       if (Date.now() - kickedAt < 20_000) return 1500
-      return false
+      return 5000
     },
   })
   const d = q.data
@@ -72,6 +74,13 @@ export default function SectionWorkspace() {
     },
   })
   const approveSection = useMutation({ mutationFn: () => api.approveSection(id, persona.name), onSuccess: refresh })
+  const review = useMutation({
+    mutationFn: () => api.reviewAnswers(id),
+    onSuccess: () => {
+      setKickedAt(Date.now())
+      refresh()
+    },
+  })
 
   if (q.isLoading)
     return (
@@ -146,7 +155,7 @@ export default function SectionWorkspace() {
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line bg-sunken/40 px-5 py-3.5">
           <div className="min-w-[280px] flex-1">
-            <ReadinessBar b={b} pct={s.readinessPct} size="lg" live={drafting} />
+            <ReadinessBar b={b} pct={s.readinessPct} size="lg" live={drafting || agentBusy(s)} />
           </div>
           <ReadinessLegend />
           {openQ.length > 0 && (
@@ -156,7 +165,8 @@ export default function SectionWorkspace() {
             </a>
           )}
         </div>
-        <ErrorBox error={reanalyze.error || approveSection.error} className="mx-5 mb-4" />
+        <AgentStrip d={d} onReview={() => review.mutate()} reviewing={review.isPending} />
+        <ErrorBox error={reanalyze.error || approveSection.error || review.error} className="mx-5 mb-4" />
         {notice && (
           <div className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-amber/30 bg-amber-soft px-3 py-2 text-[13px] text-amber">
             <Icon name="info" className="mt-0.5 size-4" />
@@ -169,7 +179,8 @@ export default function SectionWorkspace() {
         {/* ---------- Left ---------- */}
         <div className="space-y-5">
           <ContentCard d={d} onSaved={refresh} drafting={drafting} playbook={playbook} playbookLoading={playbookQ.isLoading} />
-          <QuestionsCard d={d} onChanged={refresh} />
+          <QuestionsCard d={d} onChanged={refresh} onReview={() => review.mutate()} reviewing={review.isPending} />
+          <AnswerProposalsCard d={d} onChanged={refresh} />
           <ChecklistCard d={d} onChanged={refresh} decisionItems={playbook?.decisionItems ?? []} />
         </div>
 
@@ -221,7 +232,7 @@ function ContentCard({
             {(
               [
                 ['content', 'Content'],
-                ['playbook', 'Playbook'],
+                ['playbook', 'Agent playbook'],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -294,7 +305,7 @@ function ContentCard({
             </div>
           ) : (
             <Empty icon="book" title="No playbook for this section">
-              The agent drafts it from the section configuration only. Write one in Knowledge → Playbooks.
+              The agent drafts it from the section configuration only. Write one in Knowledge → Agent playbooks.
             </Empty>
           )
         ) : editing ? (
@@ -323,144 +334,6 @@ function ContentCard({
         )}
       </div>
     </Card>
-  )
-}
-
-// ---------------------------------------------------------------- Questions
-
-/** Questions without an assignee go to the section owner (Playbooks/README.md). */
-const assigneeOf = (q: SectionQuestion, d: SectionDetail) => q.assigneeExpertId ?? d.section.ownerExpertId ?? null
-
-function QuestionsCard({ d, onChanged }: { d: SectionDetail; onChanged: () => Promise<void> }) {
-  const { persona } = usePersona()
-  const [mineOnly, setMineOnly] = useState(false)
-  const [showAnswered, setShowAnswered] = useState(false)
-  const isMine = (q: SectionQuestion) => persona.expertId != null && assigneeOf(q, d) === persona.expertId
-  const allOpen = d.section.questions.filter((q) => q.status === 'open')
-  const mineCount = allOpen.filter(isMine).length
-  const open = (mineOnly ? allOpen.filter(isMine) : allOpen).sort((x, y) => Number(isMine(y)) - Number(isMine(x)))
-  const answered = d.section.questions.filter((q) => q.status !== 'open')
-  if (d.section.questions.length === 0) return null
-
-  return (
-    <Card id="questions" className={cx('scroll-mt-20', allOpen.length > 0 && 'border-amber/40')}>
-      <CardHeader
-        title={
-          <span className="flex items-center gap-2">
-            Questions for the experts
-            {allOpen.length > 0 && <span className="rounded-full bg-amber-soft px-2 py-px font-mono text-[11.5px] text-amber">{allOpen.length} open</span>}
-          </span>
-        }
-        icon="question"
-        sub="Each answer becomes an expert source and raises readiness"
-        right={
-          persona.expertId != null && allOpen.length > 0 ? (
-            <label className={cx('flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] transition', mineOnly ? 'bg-violet-soft text-violet' : 'text-muted hover:bg-sunken')}>
-              <input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} className="accent-[var(--violet)]" />
-              Assigned to me
-              <span className="font-mono text-[11px]">{mineCount}</span>
-            </label>
-          ) : undefined
-        }
-      />
-      <div className="divide-y divide-line">
-        {allOpen.length === 0 && <div className="px-4 py-3 text-[13px] text-muted">All questions answered.</div>}
-        {allOpen.length > 0 && open.length === 0 && (
-          <div className="px-4 py-3 text-[13px] text-muted">No open questions are assigned to {persona.name}.</div>
-        )}
-        {open.map((q) => (
-          <QuestionRow key={q.id} q={q} d={d} mine={isMine(q)} onChanged={onChanged} />
-        ))}
-      </div>
-      {answered.length > 0 && (
-        <div className="border-t border-line px-4 py-2.5">
-          <button className="flex cursor-pointer items-center gap-1 text-xs font-medium text-muted hover:text-fg" onClick={() => setShowAnswered((x) => !x)}>
-            <Icon name="chevron" className={cx('size-3.5 transition', showAnswered && 'rotate-90')} />
-            {answered.length} answered
-          </button>
-          {showAnswered && (
-            <ul className="mt-2 space-y-2">
-              {answered.map((q) => (
-                <li key={q.id} className="fade-in rounded-lg bg-sunken/60 px-3 py-2 text-[13px]">
-                  <div className="text-muted">{q.text}</div>
-                  <div className="mt-0.5 flex gap-1.5">
-                    <Icon name="check" className="mt-0.5 size-3.5 text-teal" />
-                    <span>{q.answer}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </Card>
-  )
-}
-
-function QuestionRow({ q, d, mine, onChanged }: { q: SectionQuestion; d: SectionDetail; mine: boolean; onChanged: () => Promise<void> }) {
-  const { persona, expertById } = usePersona()
-  const [answer, setAnswer] = useState('')
-  const item = q.itemKey ? d.section.items.find((i) => i.key === q.itemKey) : undefined
-  const assigneeId = assigneeOf(q, d)
-  const assignee = expertById(assigneeId)
-  const byOwner = q.assigneeExpertId == null
-  const m = useMutation({
-    mutationFn: () => api.answerQuestion(d.section.id, q.id, answer.trim(), persona.name),
-    onSuccess: async () => {
-      setAnswer('')
-      await onChanged()
-    },
-  })
-  return (
-    <div className={cx('relative px-4 py-3 transition-colors', mine && 'bg-violet-soft/35')}>
-      {mine && <span className="absolute inset-y-0 left-0 w-[3px] bg-violet" />}
-      <div className="flex items-start gap-2.5">
-        <div className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-amber-soft text-amber">
-          <Icon name="question" className="size-3.5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-[13.5px] font-medium">{q.text}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-            {item && (
-              <span>
-                Fills <span className="font-medium text-fg/80">{item.text}</span>
-              </span>
-            )}
-            {assigneeId != null && (
-              <span className="inline-flex min-w-0 items-center gap-1.5" title={q.assigneeReason ?? (byOwner ? 'Goes to the section owner' : undefined)}>
-                <Avatar name={assignee?.name ?? '?'} tone={mine ? 'violet' : 'neutral'} className="size-5 text-[9px]" />
-                <span className={cx('font-medium', mine ? 'text-violet' : 'text-fg/80')}>
-                  {mine ? 'You' : (assignee?.name ?? `Expert #${assigneeId}`)}
-                </span>
-                <span className="truncate text-faint">{byOwner ? '· section owner' : q.assigneeReason ? `· ${q.assigneeReason}` : ''}</span>
-              </span>
-            )}
-          </div>
-          <form
-            className="mt-2 flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (answer.trim()) m.mutate()
-            }}
-          >
-            <textarea
-              rows={answer.length > 80 ? 3 : 1}
-              className={cx(inputCls, 'min-h-9 resize-y py-1.5')}
-              placeholder={`Answer as ${persona.name}…`}
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && answer.trim()) m.mutate()
-              }}
-            />
-            <Button type="submit" variant="primary" loading={m.isPending} disabled={!answer.trim()}>
-              Answer
-            </Button>
-          </form>
-          <ErrorBox error={m.error} className="mt-2" />
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -657,7 +530,7 @@ function ChatCard({ d, onChanged }: { d: SectionDetail; onChanged: () => Promise
   const timeline = useMemo(() => {
     const referenced = new Set(d.messages.map((m) => m.patchId).filter((x): x is number => x != null))
     const entries: Entry[] = d.messages.map((m) => ({ type: 'msg', m, at: m.createdAt }))
-    for (const p of d.patches) if (!referenced.has(p.id)) entries.push({ type: 'patch', p, at: p.createdAt })
+    for (const p of d.patches) if (!referenced.has(p.id) && p.origin !== 'answers') entries.push({ type: 'patch', p, at: p.createdAt })
     return entries.sort((a, b) => a.at.localeCompare(b.at))
   }, [d.messages, d.patches])
 
@@ -692,7 +565,7 @@ function ChatCard({ d, onChanged }: { d: SectionDetail; onChanged: () => Promise
     />
   )
 
-  const proposedCount = d.patches.filter((p) => p.status === 'proposed').length
+  const proposedCount = d.patches.filter((p) => p.status === 'proposed' && p.origin !== 'answers').length
   const send = () => text.trim() && !chat.isPending && chat.mutate(text.trim())
 
   return (

@@ -1,98 +1,489 @@
 [
   {
     "id": 1,
-    "name": "Track & trace customer portal",
-    "customer": "Danubia Freight GmbH",
-    "industry": "Logistics",
-    "year": 2024,
-    "summary": "Customer self-service portal for a Vienna-based road and rail freight forwarder: real-time shipment tracking, proof-of-delivery documents, claims and invoice download for about 2,300 business customers. Integrated with SAP S/4HANA (orders, invoices) via OData and with a telematics feed for ETA calculation. Delivered by Ardelin s.r.o. in 14 months with a team of 9; Ardelin has run 2nd/3rd-level support since go-live.",
-    "technologies": ["Azure App Service", "Azure SQL", ".NET 8", "React", "Azure API Management", "SAP S/4HANA OData", "Azure Service Bus", "Okta"],
-    "expertIds": [2, 4, 6, 12, 16],
-    "outcome": "Went live on the agreed date (March 2024). 71 % of tracking calls moved from the call centre to the portal within 6 months; 99.92 % availability in the first support year. Client satisfaction score 9/10.",
-    "referenceApproved": true
+    "name": "Business Data Platform",
+    "customer": "Enterprise manufacturing company (anonymised)",
+    "industry": "Manufacturing",
+    "year": 2025,
+    "summary": "Replacement of a data warehouse built on SQL Server in Azure IaaS (almost 20 years in production, tens of hours for reloads, costly always-on VMs, hard to add sources, poor fit for IoT and data science) with a modern Data Lakehouse: Azure Databricks backend and Power BI frontend. Covers Sales, Marketing, Finance, Pricing & Profitability, Product Management, Production and HR; 10 TB of data, 10 source systems, 1000+ users. Engagement of 3 years; Ardelin (IPS) provided architectural consultation, analysis, development, release management and maintenance, plus security, networking, private endpoints, Databricks cluster configuration and event-driven flows.",
+    "technologies": [
+      "Azure Databricks",
+      "Power BI",
+      "SQL Server",
+      "Azure Data Lake",
+      "Data Lakehouse"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Highly scalable lakehouse with compute added gradually as needed; fast and easy data reloads by starting temporary clusters and shutting them down; modular extension with new source systems; straightforward integration with IoT and AI scenarios; better price/performance ratio.",
+    "referenceApproved": false
   },
   {
     "id": 2,
-    "name": "Carrier integration hub",
-    "customer": "Alpenland Spedition AG",
-    "industry": "Logistics",
+    "name": "Data Lake Analytics",
+    "customer": "Enterprise manufacturing company (anonymised)",
+    "industry": "Manufacturing",
     "year": 2025,
-    "summary": "Central integration platform connecting a Munich-based forwarder with 14 parcel and freight carriers. Normalises booking, label, status and POD messages (REST/JSON, EDIFACT IFTSTA) into one canonical shipment event model, exposed to internal systems and partners through Azure API Management. Delivered by Ardelin GmbH.",
-    "technologies": ["Azure API Management", "Azure Logic Apps", "Azure Functions", "Azure Service Bus", "Azure Event Grid", "EDIFACT", "OpenAPI 3"],
-    "expertIds": [3, 5, 7],
-    "outcome": "Onboarding time for a new carrier reduced from 10 weeks to 3 weeks. Processes about 1.8 million status events per day. Live since May 2025.",
-    "referenceApproved": true
+    "summary": "Analytics platform started as a Data Lake and later migrated to a Data Lakehouse on Azure Databricks with Power BI as frontend, replacing a system that could not absorb 20+ heterogeneous source systems. Business areas: Sales, Production, Marketing, Planning, Product Management and HR; 5 TB of data, 20 source systems, 100+ users. Long-running engagement of 7 years in which Ardelin (IPS) provided project management, architecture, analysis, development, release management and maintenance, together with security, networking, private endpoints and Databricks cluster configuration.",
+    "technologies": [
+      "Azure Databricks",
+      "Power BI",
+      "Azure Data Lake",
+      "Data Lakehouse"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Easy to add new source systems and integrate their data in the datamart layer; scalable compute with fast reloads using temporary clusters; inexpensive accumulation of large data volumes on cheap cloud storage instead of expensive infrastructure; modular extensions.",
+    "referenceApproved": false
   },
   {
     "id": 3,
-    "name": "SAP event streaming platform",
-    "customer": "Silesia Retail Group a.s.",
-    "industry": "Retail & distribution",
-    "year": 2022,
-    "summary": "Event platform that publishes warehouse and order events from SAP ECC (IDoc) and SAP EWM to downstream systems in near real time, replacing nightly batch files. Includes monitoring, replay and a self-service catalogue of event types.",
-    "technologies": ["Azure Event Hubs", "Azure Functions", "SAP ECC IDoc", "SAP EWM", "Azure Data Explorer", "Terraform"],
-    "expertIds": [2, 12, 7],
-    "outcome": "Stock visibility latency cut from 24 hours to under 2 minutes across 6 distribution centres. Platform reused by the client for three further integrations.",
-    "referenceApproved": true
+    "name": "Logistics Analytics",
+    "customer": "Enterprise logistics company (anonymised)",
+    "industry": "Logistics",
+    "year": 2025,
+    "summary": "Data Lakehouse on Azure Databricks with Power BI replacing a batch-ETL warehouse with rigid schemas and structured data only. Business areas Logistics and HR; 10 TB of data, 7 source systems, 100+ users; 4-year engagement. Ardelin (IPS) delivered project management, architecture, analysis, development, release management and maintenance, including security, networking, private endpoints, Databricks cluster configuration and Unity Catalog. BI team builds SQL dashboards on delivery KPIs while data scientists train ML models (ETA prediction, fuel-theft anomalies, route optimisation) on the same governed Delta tables.",
+    "technologies": [
+      "Azure Databricks",
+      "Power BI",
+      "Delta Lake",
+      "Databricks Unity Catalog"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Near-real-time visibility with data updates every hour or every 15 minutes; unified analytics and AI on one governed data set without a separate data science sandbox; cheap storage of cold IoT history; number of reports (central and self-service BI) and usage of the analytics solution rapidly increased compared with the previous platform.",
+    "referenceApproved": false
   },
   {
     "id": 4,
-    "name": "Fleet telematics dashboard",
-    "customer": "Rhein-Main Bus GmbH",
-    "industry": "Public transport",
-    "year": 2026,
-    "summary": "Operational dashboard and data platform for a regional bus operator: vehicle positions, punctuality, energy consumption of the e-bus fleet. Ongoing; go-live of release 2 planned for November 2026.",
-    "technologies": ["Azure IoT Hub", "Azure Stream Analytics", "Azure Data Explorer", "Power BI Embedded", "React"],
-    "expertIds": [2, 7, 15],
-    "outcome": "Release 1 live since April 2026; release 2 in user acceptance testing.",
-    "referenceApproved": true
+    "name": "Sales & Financial Data Platform",
+    "customer": "Enterprise safety technology company (anonymised)",
+    "industry": "Safety technology",
+    "year": 2025,
+    "summary": "Greenfield reporting and analytics platform for a fast-growing company with an almost non-existent reporting layer, isolated data silos and multiple versions of truth. Data Lakehouse built end to end in Microsoft Fabric (backend and frontend) for Sales and Finance: 1 TB of data, 4 source systems, 50+ users, 1-year engagement. Ardelin (IPS) provided architecture, analysis and development plus security, networking and private endpoints. Reports were built with incremental refresh to handle large data volumes with good performance.",
+    "technologies": [
+      "Microsoft Fabric",
+      "Power BI",
+      "Data Lakehouse"
+    ],
+    "expertIds": [
+      3
+    ],
+    "outcome": "Modern reporting on par with competitors; unified data platform with a single version of truth; know-how on powerful reports with incremental refresh and large data volumes at very good performance; solution easy to expand as the company grows.",
+    "referenceApproved": false
   },
   {
     "id": 5,
-    "name": "Employee self-service portal",
-    "customer": "Vltava Energie a.s.",
-    "industry": "Energy & utilities",
+    "name": "Conveyor Belt Tracker",
+    "customer": "Enterprise logistics company (anonymised)",
+    "industry": "Logistics",
     "year": 2025,
-    "summary": "Self-service portal for 6,500 employees of a Czech energy utility: payslips, leave, travel expenses and HR requests, integrated with SAP HCM and ServiceNow. Hosted on Azure; Ardelin provides application support.",
-    "technologies": ["Azure App Service", ".NET 8", "Angular", "SAP HCM", "ServiceNow API", "Azure Key Vault"],
-    "expertIds": [4, 6, 16],
-    "outcome": "Live since February 2025; 88 % of HR requests now raised through the portal. Client has not (yet) agreed to be named as a reference — may only be cited anonymised as 'a Czech energy utility'.",
+    "summary": "Near-real-time system combining sensor data from a warehouse conveyor belt with ERP data in the WMS to raise operator productivity and give warehouse management a live view of operations. Built on Azure Databricks (backend) and Power BI (frontend) with 3 source systems, 1-minute refresh and 100+ users. Engagement of 4 years in which Ardelin (IPS) provided project management, architecture, analysis, development, release management and maintenance, using networking and Databricks cluster configuration capabilities.",
+    "technologies": [
+      "Azure Databricks",
+      "Power BI",
+      "WMS"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Higher productivity of warehouse operators fulfilling orders; significantly better reaction to changes of priorities; higher data quality and lower rate of mistakes; higher transparency of warehouse operations status and progress for management.",
     "referenceApproved": false
   },
   {
     "id": 6,
-    "name": "Claims portal for brokers",
-    "customer": "Bohemia Pojišťovna a.s.",
-    "industry": "Insurance",
-    "year": 2023,
-    "summary": "Portal for 900 insurance brokers to submit and track claims, with document upload, OCR and status notifications. Hosted on AWS. Broker identities federated through Okta Customer Identity.",
-    "technologies": ["AWS", "Java 17", "React", "Okta", "Amazon Textract", "PostgreSQL"],
-    "expertIds": [6, 11, 16],
-    "outcome": "Average claim intake time down from 3 days to 4 hours. Live since 2023, support contract renewed in 2025.",
-    "referenceApproved": true
+    "name": "Industrial IoT solution",
+    "customer": "Enterprise manufacturing company (anonymised)",
+    "industry": "Manufacturing",
+    "year": 2025,
+    "summary": "Industrial IoT platform for machining: streaming and near-real-time visualisation of high-frequency sensor data (2 Hz) from a large number of CNC machine agents, with enrichment and processing of live and cold data. Machine analytics portal built as a custom .NET app with Grafana visualisation, plus Power BI reporting and scalable infrastructure for analytics. Built on Azure Stream Analytics, Azure Data Lake Analytics, IoT Hub and Event Hub. Ardelin (IPS) provided architecture, development and optimisations over a 3-year engagement.",
+    "technologies": [
+      "Azure IoT Hub",
+      "Azure Event Hub",
+      "Azure Stream Analytics",
+      "Azure Data Lake",
+      "Grafana",
+      "Power BI",
+      ".NET"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Collection of valuable machining data about product use; easy-to-set-up remote monitoring and control of machining; integration with Design & Planning to improve OEE; scalable platform for internal R&D and data science teams; enables machine learning in the machining process.",
+    "referenceApproved": false
   },
   {
     "id": 7,
-    "name": "ERP data migration",
-    "customer": "Pannonia Agro Kft.",
-    "industry": "Agriculture & food",
-    "year": 2021,
-    "summary": "Migration of master and transaction data from a legacy ERP to SAP S/4HANA for an agricultural cooperative, including data cleansing and reconciliation reports.",
-    "technologies": ["SAP S/4HANA", "SAP Data Services", "Azure SQL", "Power BI"],
-    "expertIds": [12, 10],
-    "outcome": "Migrated 14 years of data with 99.97 % reconciliation accuracy; cut-over completed over one weekend.",
-    "referenceApproved": true
+    "name": "Information Warehouse",
+    "customer": "Enterprise manufacturing company (anonymised)",
+    "industry": "Manufacturing",
+    "year": 2025,
+    "summary": "Enterprise data warehouse on on-prem Microsoft SQL Server replacing disparate analytical silos built on 20-year-old technology. Centralised ETL harmonises data from 5 source systems (3 TB, 200+ users) across Sales, Finance, Pricing, Marketing, Product Management, Production, Planning and HR, using fact tables, slowly changing dimensions, conformed dimensions, OLAP databases and cubes. Ardelin (IPS) has supported it for 20 years: project management, architecture, development, release management, maintenance, plus Windows clusters, Always On, HA/DR, backup, patching and SQL Server tuning.",
+    "technologies": [
+      "SQL Server",
+      "SQL Server Analysis Services",
+      "Always On",
+      "ETL",
+      "Data Warehouse"
+    ],
+    "expertIds": [
+      1,
+      3
+    ],
+    "outcome": "Single version of truth with standardised business definitions; trend and time-series analysis enabled by time-variant data; analytics separated from transactional systems; the DWH became the corporate backbone for decision-making, dashboards, balanced scorecards and regulatory reporting.",
+    "referenceApproved": false
   },
   {
     "id": 8,
-    "name": "Dealer ordering portal (pilot)",
-    "customer": "Elbe Automotive Parts a.s.",
-    "industry": "Automotive",
-    "year": 2024,
-    "summary": "Pilot of a B2B ordering portal for 120 car-parts dealers. Stopped after the pilot phase when the client changed its ERP strategy.",
-    "technologies": ["Azure App Service", "React", "SAP S/4HANA OData", "Azure API Management"],
-    "expertIds": [3, 5],
-    "outcome": "Pilot delivered on time; programme stopped by the client after phase 1 for strategic reasons. Not approved as a reference.",
+    "name": "DWH Consultancy and redesign",
+    "customer": "Chemical and artificial fibre manufacturer (anonymised)",
+    "industry": "Chemical manufacturing",
+    "year": 2025,
+    "summary": "Two-week assessment of all layers of an existing data warehouse (infrastructure, ETL, SQL database, OLAP, reporting) built by an inexperienced team, followed by a radical redesign. The old DWH had duplicated logic (customer dimension built almost 10 times), night-long loads delivering yesterday's data around noon, extremely long full reloads, and no HA/DR or encryption. Ardelin (IPS) unified the dimension model (calendar, customer, product), optimised code, added an Always On cluster with synchronous and asynchronous replication and added data encryption.",
+    "technologies": [
+      "SQL Server",
+      "Always On",
+      "SQL Server Analysis Services",
+      "Data Warehouse",
+      "ETL"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Data loads take around 2 hours instead of more than 8 hours; single version of truth replaced multiple versions and silos; robust system that copes with outages and restores quickly after serious data center failures; meets latest cybersecurity requirements.",
+    "referenceApproved": false
+  },
+  {
+    "id": 9,
+    "name": "Product Data Distribution (PDD)",
+    "customer": "Global industrial manufacturer (anonymised)",
+    "industry": "Manufacturing",
+    "year": 2025,
+    "summary": "Unified data-exchange platform for consolidating, enriching and distributing product data for a multi-brand global manufacturer with 500,000+ SKUs and 100+ partners consuming product data in near real time. Elastic multi-consumer platform with high-volume data pipelines, full transparency across all stages and data-mesh principles. Ardelin (IPS) has provided PDD consulting and engineering for 15 years.",
+    "technologies": [
+      "Data mesh",
+      "Data pipelines",
+      "ERP",
+      "PIM"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Product data available in minutes instead of hours or days (99% improvement); guaranteed data consistency across all consuming systems; major quality uplift in product information and downstream processes; instant publishing of new product releases as a competitive advantage.",
+    "referenceApproved": false
+  },
+  {
+    "id": 10,
+    "name": "MyAgricover digital lending platform",
+    "customer": "Agricover",
+    "industry": "Financial services",
+    "year": 2025,
+    "summary": "Scalable digital solution for Romania's 700,000 small farmers, many of whom cannot access traditional financing. The Avaelgo team built the MyAgricover platform on Azure with robotic process automation (RPA) that gathers information from internal and external databases and streamlines application verification, plus Microsoft Teams integration for video calls during the application. Future steps include integrated document gathering and contract signing for frontline staff.",
+    "technologies": [
+      "Microsoft Azure",
+      "Azure API Management",
+      "Microsoft Fabric",
+      "Microsoft Teams",
+      "RPA"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Credit approvals and disbursements within 24 hours compared with the previous 10-day timeframe; fully digital, scalable platform for small farmers.",
+    "referenceApproved": true
+  },
+  {
+    "id": 11,
+    "name": "IFN eLending Platform",
+    "customer": "Agricover Credit IFN",
+    "industry": "Financial services",
+    "year": 2025,
+    "summary": "End-to-end eLending platform on Azure for a leading Romanian agri-financing institution: digital onboarding through a mobile app and QR codes, intelligent document processing with automated extraction and validation of APIA-aligned data (crop declarations, land certificates, maps, subsidy forms), national ID extraction for KYC, digital contract signing via Namirial and automated scoring with KeysFin integration for KYC/AML. Operated afterwards through L3 maintenance, SecOps and FinOps.",
+    "technologies": [
+      "Microsoft Azure",
+      "Namirial",
+      "KeysFin"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Time-to-loan reduced by over 50%; better data accuracy and regulatory compliance through document automation; transparency and traceability across the lending lifecycle; continuous operations with proactive governance.",
+    "referenceApproved": true
+  },
+  {
+    "id": 12,
+    "name": "ERP 24/7 availability (IBM iSeries, Infor)",
+    "customer": "Sandvik",
+    "industry": "Manufacturing",
+    "year": 2025,
+    "summary": "Global engineering group with 40,000+ employees on a single central ERP (Infor on IBM iSeries) that was unavailable during overnight processing and backups. IPS used its own methodology to find true system constraints and designed infrastructure and application enhancements (IBM iSeries and Infor ERP tuning, DevOps-driven automation, redesigned backup and maintenance workflows for zero-downtime maintenance, RPG). IPS also supports one of the world's largest customised ERP landscapes (System/21): 400k+ active items, global pricing, logistics, procurement and 24/7 emergency support.",
+    "technologies": [
+      "IBM i",
+      "Infor",
+      "RPG",
+      "IBM iSeries",
+      "DevOps"
+    ],
+    "expertIds": [
+      1,
+      3
+    ],
+    "outcome": "System availability increased from 22.75 h/day to 24 h/day (99.9% uptime); fewer errors in the ERP database; employees no longer thrown out of the system; lower operational support costs.",
+    "referenceApproved": true
+  },
+  {
+    "id": 13,
+    "name": "Azure cloud optimisation and managed support",
+    "customer": "UiPath",
+    "industry": "Software",
+    "year": 2025,
+    "summary": "IPS optimised the Microsoft Azure environment of UiPath, a global RPA leader, to support rapid growth while maintaining cost efficiency and reliability. The customised cloud strategy included auto-scaling, cost optimisation and proactive support, with regular health checks, training and performance reviews. Delivered with a DevOps approach and focus on knowledge transfer to the customer's team.",
+    "technologies": [
+      "Microsoft Azure",
+      "DevOps"
+    ],
+    "expertIds": [
+      1
+    ],
+    "outcome": "High performance, cost efficiency, high speed, knowledge transfer and peace of mind for the customer's cloud operations.",
+    "referenceApproved": true
+  },
+  {
+    "id": 14,
+    "name": "Personio platform engineering",
+    "customer": "Personio",
+    "industry": "HR software",
+    "year": 2025,
+    "summary": "Long-term platform team partnership between Fram (Ardelin Group) and Personio, a leading European HR software company valued at $6.4 billion. For over 7 years a dedicated team of engineers and engineering managers has built reusable platform components, a personalised onboarding workflow, a flexible subscription and billing engine (tiers, trials, add-ons, custom contracts) and a support widget, and moved the system beyond a monolith to microservices. Fram uses a discovery, UX design, prototyping and ongoing optimisation process.",
+    "technologies": [
+      "PHP Laravel",
+      "Kotlin",
+      "Spring Boot",
+      "React",
+      "Microservices"
+    ],
+    "expertIds": [
+      1,
+      2
+    ],
+    "outcome": "Personio grew into one of the top HR platforms in Europe serving more than 12,000 small and mid-sized businesses; valuation of $6.4 billion; scalable revenue growth with flexible billing and global expansion readiness.",
+    "referenceApproved": true
+  },
+  {
+    "id": 15,
+    "name": "API Gateway & Enterprise Integrator",
+    "customer": "Garanti BBVA",
+    "industry": "Banking",
+    "year": 2025,
+    "summary": "Member of the implementation team of an API Gateway and Enterprise Integrator for the bank's digital channels. Integrates Internet Banking (Retail, SME, Corporate) with Temenos core banking (deposits, customers, accounts), SMS gateway, document management and instant payments. API-based modular architecture, DevOps and CI/CD practices for release management, hybrid-cloud deployment.",
+    "technologies": [
+      "Temenos",
+      "API Gateway",
+      "CI/CD",
+      "Hybrid cloud"
+    ],
+    "expertIds": [
+      1,
+      3
+    ],
+    "outcome": "Unified and orchestrated integration environment across digital and core systems; faster and more consistent data flow between platforms; improved agility through DevOps and CI/CD; scalable hybrid-cloud infrastructure.",
+    "referenceApproved": true
+  },
+  {
+    "id": 16,
+    "name": "Secure Documents Exchange",
+    "customer": "Banca Transilvania",
+    "industry": "Banking",
+    "year": 2025,
+    "summary": "Secure, auditable bidirectional document exchange platform for 160 SME-department employees and their customers at the largest bank in Romania, replacing manual, time-consuming and hard-to-track exchange. Integrated with core banking systems for secure authentication, traceability and process continuity, GDPR-compliant and designed to scale across departments and future digital collaboration use cases.",
+    "technologies": [
+      "Core banking integration",
+      "GDPR compliance"
+    ],
+    "expertIds": [
+      1
+    ],
+    "outcome": "80% cost reduction in time and IT operational effort; strengthened data protection and GDPR compliance; reusable integration framework for the bank's digital transformation.",
+    "referenceApproved": true
+  },
+  {
+    "id": 17,
+    "name": "AI-driven startup evaluation",
+    "customer": "Growceanu",
+    "industry": "Investment",
+    "year": 2025,
+    "summary": "AI-driven evaluation platform for an investment platform connecting startup founders with angel investors and an investment committee. Guided application for founders, automated Investment Memo generation (version 1 draft from application data, version 2 refined with committee feedback and rating insights) and automated acceptance/rejection handling in later evaluation phases.",
+    "technologies": [
+      "Generative AI",
+      "Azure OpenAI"
+    ],
+    "expertIds": [
+      3
+    ],
+    "outcome": "Significant acceleration of the evaluation and decision-making process; consistent and auditable investment memos across phases; better founder experience; foundation for AI-driven scaling of investment operations.",
+    "referenceApproved": true
+  },
+  {
+    "id": 18,
+    "name": "Vision Architecture for SME Digital Bank",
+    "customer": "SME Digital Bank (future institution, anonymised)",
+    "industry": "Banking",
+    "year": 2025,
+    "summary": "Vision and reference architecture for a cloud-native, API-driven SME digital bank with minimal human intervention: unified web, mobile, contact-centre and AI-assistant channels under one identity framework (SCA, RBAC), BIAN-based APIs with BPM/BPMN orchestration, GenAI dashboards and early warning systems, modules for customer management, accounts and loans, payments and cards targeting 70-95% STP, with IaC and CI/CD.",
+    "technologies": [
+      "BIAN",
+      "BPMN",
+      "Generative AI",
+      "IaC",
+      "CI/CD"
+    ],
+    "expertIds": [
+      3
+    ],
+    "outcome": "Delivered a comprehensive reference architecture ready for implementation and a roadmap to more than 85% STP in customer management and more than 95% STP in payments.",
+    "referenceApproved": false
+  },
+  {
+    "id": 19,
+    "name": "AI Study Assistant",
+    "customer": "USVT Life Sciences University Timisoara",
+    "industry": "Education",
+    "year": 2025,
+    "summary": "Conversational AI study assistant for a Romanian life-sciences university built on Azure OpenAI with Retrieval-Augmented Generation over official study materials, syllabi and academic references. Teachers generate course materials, lesson plans and assessments through natural language; students ask questions and get referenced answers from official content, all within the Azure ecosystem and the university's existing repositories.",
+    "technologies": [
+      "Azure OpenAI",
+      "RAG",
+      "Microsoft Azure"
+    ],
+    "expertIds": [
+      3
+    ],
+    "outcome": "Reduced time and effort for course and assessment preparation; personalised AI-powered learning; democratised access to verified academic knowledge; positioned USVT as a national pioneer in AI-assisted higher education.",
+    "referenceApproved": true
+  },
+  {
+    "id": 20,
+    "name": "Admissions Assistant",
+    "customer": "West University of Timisoara (UVT)",
+    "industry": "Education",
+    "year": 2025,
+    "summary": "Web-integrated AI admissions assistant on Azure OpenAI and RAG over UVT's official admission documents and policies, giving 24/7 answers on eligibility, document requirements, deadlines and faculty-specific programmes during peak admissions periods, integrated with the university's website and operating within institutional policies.",
+    "technologies": [
+      "Azure OpenAI",
+      "RAG",
+      "Microsoft Azure"
+    ],
+    "expertIds": [
+      3
+    ],
+    "outcome": "Significant reduction in staff workload during admission periods; consistent, compliant and fast responses available 24/7; improved applicant experience.",
+    "referenceApproved": true
+  },
+  {
+    "id": 21,
+    "name": "AI Genie Pilot",
+    "customer": "George Emil Palade University Smart Hospital",
+    "industry": "Healthcare",
+    "year": 2025,
+    "summary": "Generative AI proof-of-concept chatbot on Microsoft Azure for patient onboarding and triage, delivered with Avaelgo: it talks with patients in natural language, identifies symptoms, recommends the appropriate medical specialisation and guides them to book a consultation. Isolated, low-risk pilot environment with data protection and compliance, covering patient interaction simulation, specialisation recommendation and scheduling.",
+    "technologies": [
+      "Microsoft Azure",
+      "Generative AI"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Demonstrated a new digital entry point for patients; validated generative AI in healthcare triage and scheduling; strengthened hospital readiness for AI adoption.",
+    "referenceApproved": true
+  },
+  {
+    "id": 22,
+    "name": "Gloria virtual assistant",
+    "customer": "Profi Rom Food",
+    "industry": "Retail",
+    "year": 2025,
+    "summary": "Generative AI pilot for one of Romania's largest retail chains: Gloria, the Profi virtual assistant, works inside Microsoft Teams, answering employee questions in natural language from internal documents and resources, with personalised context-aware answers, security and governance, and usage monitoring for management to improve content relevance.",
+    "technologies": [
+      "Microsoft Teams",
+      "Azure OpenAI",
+      "Generative AI"
+    ],
+    "expertIds": [
+      3
+    ],
+    "outcome": "Employees instantly access internal knowledge and procedures; reduced time spent searching across systems and documents; improved internal communication and decision-making efficiency.",
+    "referenceApproved": true
+  },
+  {
+    "id": 23,
+    "name": "Solar plant energy prediction portal",
+    "customer": "ESAPRO",
+    "industry": "Energy",
+    "year": 2025,
+    "summary": "Web platform forecasting photovoltaic energy production: integrates weather data, production history and prediction algorithms to deliver next-day forecasts for market trading and live 15-minute interval predictions for operations, with visualisation of production, forecast accuracy and performance across multiple PV sites.",
+    "technologies": [
+      "Web portal",
+      "Prediction algorithms"
+    ],
+    "expertIds": [
+      3,
+      1
+    ],
+    "outcome": "Significantly improved forecasting accuracy and responsiveness; smarter participation in the energy market; reduced manual forecasting effort and human error; foundation for future AI-driven energy optimisation.",
+    "referenceApproved": true
+  },
+  {
+    "id": 24,
+    "name": "Service chatbot for a health insurer",
+    "customer": "Swiss mid-sized health insurer (anonymised)",
+    "industry": "Insurance",
+    "year": 2025,
+    "summary": "AI chatbot integrated into the customer portal and CRM of a Swiss mid-sized health insurer: NLP understands customer intent (address changes, policy and accident-coverage questions), guides to the correct self-service flow and hands over to a live agent for complex cases. Built on an AI bot platform with API integration into backend systems.",
+    "technologies": [
+      "AI bot platform",
+      "CRM integration",
+      "NLP"
+    ],
+    "expertIds": [
+      2,
+      3
+    ],
+    "outcome": "24/7 customer support availability; 30-40% of inquiries handled automatically; reduced call-centre load and faster response times.",
+    "referenceApproved": false
+  },
+  {
+    "id": 25,
+    "name": "AI-powered recruiting SaaS",
+    "customer": "HR-tech startup (Germany, anonymised)",
+    "industry": "HR technology",
+    "year": 2025,
+    "summary": "SaaS recruiting platform for a German marketing agency and investor group: OpenAI-based automated job ad generation (text and visuals), automatic publishing on Facebook and Instagram via Meta API, candidate management and onboarding integrated with DATEV and LexOffice. Cloud-based microservices (Spring Boot, Vue, Kubernetes), GDPR-compliant and multilingual (DE/EN).",
+    "technologies": [
+      "OpenAI API",
+      "Spring Boot",
+      "Vue",
+      "Kubernetes",
+      "DATEV",
+      "LexOffice"
+    ],
+    "expertIds": [
+      2,
+      1
+    ],
+    "outcome": "Time-to-post for job ads reduced from hours to minutes; 60% less manual effort in HR administration; MVP launched within one year.",
     "referenceApproved": false
   }
 ]

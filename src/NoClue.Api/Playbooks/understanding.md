@@ -2,20 +2,14 @@
 key: understanding
 title: Understanding of requirements
 version: 1
-learnedFrom: "Hackathon v1, hand-written by the bid team; modelled on the requirement analyses of the Danubia Freight and Silesia Retail Group proposals"
+learnedFrom: "Hackathon v1, hand-written; modelled on the requirement analysis of the Hofmann Menü-Manufaktur data warehouse tender"
 owner:
-  roles: [bid_manager]
-  fallbackRoles: [presales_consultant]
+  roles: [solution_architect]
+  fallbackRoles: [bid_manager]
   skills: { analysis.requirements: 2 }
   prefer: [same_industry, rfp_language, free_capacity]
-  maxSectionsPerExpert: 3
-contributors:
-  - items: [scope]
-    roles: [solution_architect]
-    fallbackRoles: [cloud_architect]
-    skills: { architecture.solution: 2 }
-    prefer: [same_industry, same_technology, free_capacity]
-    why: "Where the scope is ambiguous (integration boundaries, hosting, identity) only an architect can say how we read it"
+  maxSectionsPerExpert: 4
+contributors: []
 decisionItems: [scope]
 inputs:
   rfp: [introduction, background, today, objectives, scope, in scope, out of scope, current IT landscape, deadline, go-live, budget, regulation, GDPR, policy, MUST, clarification questions, peak season]

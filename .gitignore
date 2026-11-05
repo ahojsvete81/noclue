@@ -8,3 +8,7 @@ dist/
 appsettings.Local.json
 storage/
 .publish/
+
+# real customer / company material - local only, never in git (repo is public)
+/data/
+src/NoClue.Api/Seed/projects/

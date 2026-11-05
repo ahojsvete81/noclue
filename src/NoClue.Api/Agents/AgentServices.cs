@@ -12,6 +12,7 @@ public static class AgentServices
         services.AddSingleton<ILlmClient, LlmClient>();
         services.AddSingleton<EventWriter>();
         services.AddSingleton<AnalysisRunner>();
+        services.AddSingleton<AnswerReviewer>();
         services.AddScoped<AgentLoop>();
         services.AddScoped<SectionDrafter>();
         services.AddScoped<SectionAssistant>();

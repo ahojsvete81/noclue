@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NoClue.Api.Agents;
 using NoClue.Api.Data;
 
 namespace NoClue.Api.Endpoints;
@@ -64,7 +65,9 @@ public static class SectionEndpoints
             return Results.Ok(s);
         });
 
-        api.MapPost("/sections/{id:int}/questions/{qid}/answer", async (NoClueDb db, int id, string qid, AnswerRequest req) =>
+        // Agents track (answer review): the answer is recorded and reviewed by the agent; items and readiness
+        // change only when the agent's proposed change is accepted.
+        api.MapPost("/sections/{id:int}/questions/{qid}/answer", async (NoClueDb db, AnswerReviewer reviewer, int id, string qid, AnswerRequest req) =>
         {
             var s = await db.Sections.FindAsync(id);
             if (s is null) return Results.NotFound();
@@ -72,20 +75,27 @@ public static class SectionEndpoints
             if (q is null) return Results.NotFound(new { message = $"Question '{qid}' not found." });
             if (string.IsNullOrWhiteSpace(req.Answer)) return Results.BadRequest(new { message = "Answer is required." });
             var author = Core.Who(req.Author);
-            var answer = req.Answer.Trim();
             q.Status = "answered";
-            q.Answer = answer;
-            var item = q.ItemKey is null ? null : s.Items.FirstOrDefault(i => i.Key == q.ItemKey);
-            if (item is not null)
-            {
-                item.State = ItemState.Sourced;
-                item.Sources.Add(new SourceRef { Kind = "expert", Ref = $"expert:{author}", Quote = answer });
-                item.Note = $"Answered by {author}: {answer}";
-            }
-            s.Touch();
-            db.Log(s.ProjectId, s.Id, $"{author} answered a question in '{s.Title}'"
-                + (item is not null ? $"; item '{item.Text}' is now sourced" : ""));
+            q.Answer = req.Answer.Trim();
+            q.AnsweredBy = author;
+            q.AnsweredAt = DateTime.UtcNow;
+            q.AgentVerdict = AnswerVerdict.Pending;
+            q.AgentNote = null;
+            q.PatchId = null;
+            s.UpdatedAt = DateTime.UtcNow;
+            var shortQ = q.Text.Length <= 90 ? q.Text : q.Text[..89] + "…";
+            db.Log(s.ProjectId, s.Id, $"{author} answered '{shortQ}' in {s.Title} · the agent will review it");
+
+            // Close (or shrink) the "Answer N questions" task of the assignee and of the person answering.
+            var people = new HashSet<int>();
+            if (q.AssigneeExpertId is int a) people.Add(a);
+            var answerer = await db.Experts.AsNoTracking().FirstOrDefaultAsync(e => e.Name == author);
+            if (answerer is not null) people.Add(answerer.Id);
+            foreach (var pid in people)
+                if (await QuestionTasks.SyncAsync(db, s, pid) == "task closed")
+                    db.Log(s.ProjectId, s.Id, $"Task of {(await db.Experts.FindAsync(pid))?.Name ?? "expert"} in {s.Title} closed: no open questions left");
             await db.SaveChangesAsync();
+            reviewer.Schedule(s.Id);
             return Results.Ok(s);
         });
 
@@ -149,6 +159,12 @@ public static class SectionEndpoints
             p.DecidedBy = author;
             p.DecidedAt = DateTime.UtcNow;
             db.Log(s.ProjectId, s.Id, $"{author} accepted a patch to '{s.Title}': {p.Summary}");
+            if (p.Origin == "answers")
+                foreach (var u in p.ItemUpdates)
+                {
+                    var item = s.Items.FirstOrDefault(i => i.Key == u.Key);
+                    db.Log(s.ProjectId, s.Id, $"{item?.Text ?? u.Key} → {item?.State ?? u.State}" + (string.IsNullOrWhiteSpace(u.Reason) ? "" : $": {u.Reason}"));
+                }
             await db.SaveChangesAsync();
             return Results.Ok(new { patch = p, section = s });
         });
@@ -163,6 +179,8 @@ public static class SectionEndpoints
             p.DecidedBy = author;
             p.DecidedAt = DateTime.UtcNow;
             if (s is not null) db.Log(s.ProjectId, s.Id, $"{author} rejected a patch to '{s.Title}': {p.Summary}");
+            if (s is not null && p.Origin == "answers")
+                db.Log(s.ProjectId, s.Id, $"The {p.QuestionIds.Count} answer{(p.QuestionIds.Count == 1 ? "" : "s")} behind it stay recorded; edit the section or ask the assistant to use them differently");
             await db.SaveChangesAsync();
             return Results.Ok(p);
         });

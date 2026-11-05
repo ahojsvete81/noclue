@@ -53,9 +53,13 @@ export function PersonaProvider({ children }: { children: ReactNode }) {
     [experts],
   )
 
+  // A persona saved in the browser can point at an expert that no longer exists (after a DB reset).
+  const stale = persona.expertId != null && expertsQ.isSuccess && !experts.some((e) => e.id === persona.expertId)
+  const effective = useMemo<Persona>(() => (stale ? { name: BID_OWNER, expertId: null } : persona), [stale, persona])
+
   const value = useMemo(
-    () => ({ persona, setPersona, experts, expertsLoading: expertsQ.isLoading, expertById }),
-    [persona, setPersona, experts, expertsQ.isLoading, expertById],
+    () => ({ persona: effective, setPersona, experts, expertsLoading: expertsQ.isLoading, expertById }),
+    [effective, setPersona, experts, expertsQ.isLoading, expertById],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

@@ -31,7 +31,8 @@
     @keyframes nc-dot { 0%, 100% { opacity: .35 } 40% { opacity: 1 } }
     @keyframes nc-aha { 0%, 54% { opacity: 0 } 57% { opacity: .9 } 59% { opacity: .15 } 61%, 74% { opacity: 1 } 88%, 100% { opacity: 0 } }
     @keyframes nc-rays { 0%, 60% { opacity: 0; transform: scale(.6) } 64% { opacity: 1; transform: scale(1) } 76% { opacity: 1 } 86%, 100% { opacity: 0; transform: scale(1.1) } }
-    @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+    @keyframes nc-aha-soft { 0%, 50% { opacity: 0 } 62%, 74% { opacity: 1 } 90%, 100% { opacity: 0 } }
+    @media (prefers-reduced-motion: reduce) { .nc-glow, .nc-shine { animation-name: nc-aha-soft } .nc-q { animation-duration: 3s } }
   </style>
 
   <circle cx="100" cy="100" r="90" fill="#f2f3f7" stroke="#1d2b4c" stroke-width="8"/>
@@ -45,7 +46,7 @@
     <g class="nc-bulb">
       <!-- glass -->
       <path d="M84 128C84 117 70 108 70 87a27 27 0 0 1 54 0c0 21-14 30-14 41z" fill="url(#ncBulb)"/>
-      <path class="nc-shine" d="M84 128C84 117 70 108 70 87a27 27 0 0 1 54 0c0 21-14 30-14 41z" fill="#fff4b0"/>
+      <path class="nc-shine" d="M84 128C84 117 70 108 70 87a27 27 0 0 1 54 0c0 21-14 30-14 41z" fill="#fff4b0" fill-opacity=".7"/>
       <path d="M84 128C84 117 70 108 70 87a27 27 0 0 1 54 0c0 21-14 30-14 41z" fill="none" stroke="#2a2c3d" stroke-width="2.6" stroke-linejoin="round"/>
       <path d="M77 80a21 21 0 0 1 11-14" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>
 

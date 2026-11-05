@@ -11,6 +11,12 @@
   <ItemGroup>
     <!-- section playbooks are read from the content root at runtime, so ship them with the app -->
     <Content Include="Playbooks\**\*.md" CopyToPublishDirectory="PreserveNewest" />
+    <!-- seed projects (tender documents + project.json) are read from the content root at startup -->
+    <None Remove="Seed\projects\**\*" />
+    <Content Include="Seed\projects\**\*" Exclude="Seed\projects\**\*.json" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="Seed\projects\**\*.json" CopyToPublishDirectory="PreserveNewest" />
+    <!-- local secrets stay local; Azure reads Llm__* and ConnectionStrings__Db from the app settings -->
+    <Content Update="appsettings.Local.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>

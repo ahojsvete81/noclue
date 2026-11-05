@@ -39,6 +39,13 @@ public static class AgentEndpoints
             return Results.Accepted(value: started ? new { started = true } : (object)new { started = false, reason = "section is already being drafted" });
         });
 
+        api.MapPost("/sections/{id:int}/review-answers", async (int id, NoClueDb db, AnswerReviewer reviewer) =>
+        {
+            if (!await db.Sections.AnyAsync(x => x.Id == id)) return Results.NotFound();
+            reviewer.Schedule(id, immediate: true);
+            return Results.Accepted(value: new { started = true });
+        });
+
         api.MapPost("/sections/{id:int}/chat", (int id, ChatRequest req, SectionAssistant assistant, CancellationToken ct)
             => assistant.ChatAsync(id, req, ct));
 

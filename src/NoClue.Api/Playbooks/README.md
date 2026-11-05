@@ -19,18 +19,18 @@ Files are re-read when they change, and they can be edited in the app (`PUT /api
 key: delivery                     # = section key
 title: Delivery approach & timeline
 version: 1
-learnedFrom: "Hackathon v1, hand-written; modelled on Danubia Freight and Alpenland Spedition"
+learnedFrom: "Hackathon v1, hand-written; modelled on the Hofmann Menü-Manufaktur data warehouse tender"
 owner:                            # who owns the section
   roles: [project_manager]        # primary roles (Expert.role)
-  fallbackRoles: [delivery_lead]
+  fallbackRoles: [solution_architect]
   skills: { delivery.planning: 2, delivery.agile: 1 }   # skill -> minimum level (1-3)
   prefer: [same_industry, same_technology, free_capacity, rfp_language]
-  maxSectionsPerExpert: 2         # load balancing within one project
+  maxSectionsPerExpert: 4         # load balancing within one project (3 experts own 11 sections)
 contributors:                     # item-level help: questions on these items go to this person
   - items: [resource-plan]
-    roles: [delivery_lead]
-    skills: { delivery.leadership: 2 }
-    why: "Staffing needs the delivery lead's view of who is free"
+    roles: [solution_architect]
+    skills: { delivery.planning: 2 }
+    why: "The resource plan needs the architect's view of which technical roles are required"
 decisionItems: [timeline, resource-plan]   # Ardelin takes a position here: RFP quotes alone never make them sourced
 inputs:
   rfp: [go-live, milestone, phase, timeline, client responsibilities, dependency]   # signals to search the RFP for
@@ -66,10 +66,10 @@ For a routing rule (`owner` or one `contributors` entry):
 | `free_capacity`: (100 − allocation) / 20 | 0 … +5 |
 | Already owns sections in this project | −3 each; above `maxSectionsPerExpert` only if nobody else qualifies |
 
-Candidates are experts with a matching role; if there are none, anyone holding one of the skills. An expert whose
+Candidates are experts with a matching role (the three roles in use are `bid_manager`, `solution_architect` and `project_manager`); if there are none, anyone holding one of the skills. An expert whose
 `availableFrom` is after the task due date cannot be the owner (can be a backup). Owner = best eligible, backups =
 next two. The reason shown in the UI lists the deciding factors, e.g.
-"Project manager · delivery.planning L3 · led Danubia Freight (logistics) · 40 % free".
+"Project manager · delivery.planning L3 · delivered a comparable data platform (manufacturing) · 40 % free".
 
 Questions on items listed under a contributor go to that contributor (`SectionQuestion.assigneeExpertId`); all
 other questions go to the owner. Tasks are created per section and per person: the owner gets "Complete <section>",

@@ -2,20 +2,19 @@
 key: references
 title: References & credentials
 version: 1
-learnedFrom: "Hackathon v1, hand-written by presales; modelled on the reference documents for Danubia Freight, Alpenland Spedition and Silesia Retail Group and the Ardelin certificate register"
+learnedFrom: "Hackathon v1, hand-written; modelled on the Ardelin reference documents, the certificate register and the case studies in the group presentation 2026"
 owner:
-  roles: [presales_consultant]
+  roles: [solution_architect]
   fallbackRoles: [bid_manager]
   skills: { presales.references: 2 }
   prefer: [same_industry, rfp_language, free_capacity]
-  maxSectionsPerExpert: 2
+  maxSectionsPerExpert: 4
 contributors:
   - items: [certifications]
-    roles: [security_architect]
-    fallbackRoles: [presales_consultant]
+    roles: [bid_manager]
     skills: { security.compliance: 2 }
     prefer: [free_capacity]
-    why: "The ISMS owner confirms certificate scope, entity coverage and validity; certificates are often pass/fail"
+    why: "The bid lead confirms certificate scope, entity coverage and validity with the ISMS owner; certificates are often pass/fail"
 decisionItems: [reference-1, reference-2, reference-3, certifications]
 inputs:
   rfp: [references, reference projects, last five years, comparable, logistics, SAP, customer portal, integration platform, reference contact, qualification criteria, pass/fail, certificate, ISO/IEC 27001, ISO 9001, copies attached, turnover]
@@ -106,6 +105,6 @@ wants, it is never itself proof that we have it.
 ## Working with the expert
 
 Propose the three best approved references with a relevance score and the RFP requirements each one covers, and let
-presales swap or reorder them. Draft relevance statements from the reference records and the RFP; ask presales to
+the solution architect swap or reorder them. Draft relevance statements from the reference records and the RFP; ask the solution architect to
 confirm reference contacts and whether a contract value may be quoted. For certificates, show the register data
 (number, entities, valid until) and ask only about the ones that are expired, close to expiry or unclear in scope.

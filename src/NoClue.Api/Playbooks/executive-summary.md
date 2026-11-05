@@ -2,24 +2,20 @@
 key: executive-summary
 title: Executive summary
 version: 1
-learnedFrom: "Hackathon v1, hand-written by the bid team; modelled on the executive summaries of the winning Danubia Freight and Alpenland Spedition proposals and the Ardelin company profile 2026"
+learnedFrom: "Hackathon v1, hand-written by the bid team; modelled on the Hofmann Menü-Manufaktur data warehouse tender response and the Ardelin group presentation 2026"
 owner:
   roles: [bid_manager]
-  fallbackRoles: [presales_consultant]
+  fallbackRoles: [solution_architect]
   skills: { bid.management: 2, analysis.requirements: 1 }
   prefer: [same_industry, rfp_language, free_capacity]
-  maxSectionsPerExpert: 3
+  maxSectionsPerExpert: 4
 contributors:
-  - items: [key-figures]
-    roles: [commercial_controller]
-    skills: { commercial.pricing: 2 }
-    prefer: [free_capacity]
-    why: "Total price, duration and team size must be the approved figures from the Commercial offer"
   - items: [why-us]
-    roles: [presales_consultant]
+    roles: [solution_architect]
+    fallbackRoles: [project_manager]
     skills: { presales.references: 2 }
     prefer: [same_industry, free_capacity]
-    why: "Only references approved for quoting may be used as proof, and presales keeps that list"
+    why: "Only references approved for quoting may be used as proof, and the solution architect knows which past projects are citable"
 decisionItems: [our-answer, win-themes, key-figures]
 inputs:
   rfp: [background, introduction, objectives, evaluation criteria, weight, budget, go-live, deadline, MUST, executive summary, page limit]
@@ -108,5 +104,5 @@ Ardelin offers or charges.
 
 Draft the full summary as soon as the four input sections exist, and show next to each theme which criterion and
 which proof it relies on. Ask the bid manager to choose or reorder themes rather than to write them. Never edit a
-figure the commercial controller approved; if a figure changes in *Commercial*, propose the matching update here
+figure the bid manager approved; if a figure changes in *Commercial*, propose the matching update here
 and in the cover letter.

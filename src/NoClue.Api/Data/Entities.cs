@@ -161,6 +161,27 @@ public class Section
     public List<SectionQuestion> Questions { get; set; } = [];
     public int Version { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    // What the agent is doing with this section right now, shown live in the UI.
+    public string AgentState { get; set; } = AgentStates.Idle;   // idle | queued | working
+    public string? AgentNote { get; set; }                       // e.g. "Reviewing 2 answers from Ondřej Král"
+    public DateTime? AgentUpdatedAt { get; set; }
+}
+
+public static class AgentStates
+{
+    public const string Idle = "idle";
+    public const string Queued = "queued";   // waiting a few seconds for more answers
+    public const string Working = "working";
+}
+
+/// <summary>Agent's verdict on an expert answer (SectionQuestion.AgentVerdict).</summary>
+public static class AnswerVerdict
+{
+    public const string Pending = "pending";           // answered, waiting for the agent
+    public const string Used = "used";                 // worked into a proposed change (see PatchId)
+    public const string Insufficient = "insufficient"; // not enough; a follow-up question was asked
+    public const string Conflict = "conflict";         // contradicts a source or another answer; follow-up asked
 }
 
 public class SectionItem
@@ -189,6 +210,12 @@ public class SectionQuestion
     public string? AssigneeReason { get; set; }
     public string Status { get; set; } = "open";    // open | answered
     public string? Answer { get; set; }
+    public string? AnsweredBy { get; set; }
+    public DateTime? AnsweredAt { get; set; }
+    public string? AgentVerdict { get; set; }       // null while open; then AnswerVerdict.*
+    public string? AgentNote { get; set; }          // one sentence for the user: what the agent did with the answer and why
+    public int? PatchId { get; set; }               // proposed change that uses this answer
+    public string? FollowUpOf { get; set; }         // id of the question this one follows up
 }
 
 public class SectionPatch
@@ -199,10 +226,12 @@ public class SectionPatch
     public string Summary { get; set; } = "";
     public string? NewContent { get; set; }         // full new markdown, or null if only items change
     public List<ItemUpdate> ItemUpdates { get; set; } = [];
-    public string Status { get; set; } = "proposed"; // proposed | accepted | rejected
+    public string Status { get; set; } = "proposed"; // proposed | accepted | rejected | superseded
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
+    public string Origin { get; set; } = "assistant";  // assistant (chat) | answers (agent reviewed expert answers)
+    public List<string> QuestionIds { get; set; } = []; // answers this change is based on
 }
 
 public class ItemUpdate
@@ -210,6 +239,7 @@ public class ItemUpdate
     public string Key { get; set; } = "";
     public string State { get; set; } = "";
     public string? Note { get; set; }
+    public string? Reason { get; set; }             // why the agent proposes this change (shown to the user)
     public List<SourceRef> Sources { get; set; } = [];
 }
 

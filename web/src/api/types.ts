@@ -117,7 +117,20 @@ export interface SectionQuestion {
   /** Who should answer (playbook contributor); null/missing = the section owner */
   assigneeExpertId?: number | null
   assigneeReason?: string | null
+  answeredBy?: string | null
+  answeredAt?: DateTime | null
+  /** null while open; then the agent's verdict on the answer */
+  agentVerdict?: AnswerVerdict | null
+  /** One sentence: what the agent did with the answer and why */
+  agentNote?: string | null
+  /** Proposed change that uses this answer */
+  patchId?: number | null
+  /** Id of the question this one follows up */
+  followUpOf?: string | null
 }
+
+export type AnswerVerdict = 'pending' | 'used' | 'insufficient' | 'conflict'
+export type AgentState = 'idle' | 'queued' | 'working'
 
 export interface Section {
   id: number
@@ -137,6 +150,9 @@ export interface Section {
   questions: SectionQuestion[]
   version: number
   updatedAt: DateTime
+  agentState?: AgentState
+  agentNote?: string | null
+  agentUpdatedAt?: DateTime | null
 }
 
 export interface ItemUpdate {
@@ -144,6 +160,8 @@ export interface ItemUpdate {
   state: ItemState | string
   note: string | null
   sources: SourceRef[]
+  /** Why the agent proposes this change */
+  reason?: string | null
 }
 
 export interface SectionPatch {
@@ -153,10 +171,13 @@ export interface SectionPatch {
   summary: string
   newContent: string | null
   itemUpdates: ItemUpdate[]
-  status: 'proposed' | 'accepted' | 'rejected'
+  status: 'proposed' | 'accepted' | 'rejected' | 'superseded'
   createdAt: DateTime
   decidedBy: string | null
   decidedAt: DateTime | null
+  origin?: 'assistant' | 'answers'
+  /** Answers this change is based on */
+  questionIds?: string[]
 }
 
 export interface ChatMessage {

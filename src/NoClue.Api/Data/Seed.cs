@@ -20,12 +20,27 @@ public static class Seed
         EXEC sp_executesql @sql;
         """;
 
+    /// <summary>EnsureCreated does not migrate, so columns added after the first run are added here (idempotent).</summary>
+    private const string AddNewColumns = """
+        IF COL_LENGTH('dbo.Sections', 'AgentState') IS NULL
+            ALTER TABLE dbo.Sections ADD AgentState nvarchar(max) NOT NULL CONSTRAINT DF_Sections_AgentState DEFAULT N'idle';
+        IF COL_LENGTH('dbo.Sections', 'AgentNote') IS NULL
+            ALTER TABLE dbo.Sections ADD AgentNote nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Sections', 'AgentUpdatedAt') IS NULL
+            ALTER TABLE dbo.Sections ADD AgentUpdatedAt datetime2 NULL;
+        IF COL_LENGTH('dbo.SectionPatches', 'Origin') IS NULL
+            ALTER TABLE dbo.SectionPatches ADD Origin nvarchar(max) NOT NULL CONSTRAINT DF_SectionPatches_Origin DEFAULT N'assistant';
+        IF COL_LENGTH('dbo.SectionPatches', 'QuestionIds') IS NULL
+            ALTER TABLE dbo.SectionPatches ADD QuestionIds nvarchar(max) NOT NULL CONSTRAINT DF_SectionPatches_QuestionIds DEFAULT N'[]';
+        """;
+
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)
     {
         // Reset drops the tables, not the database: on Azure SQL a re-created database would land in the
         // default (expensive) tier. EnsureCreated then rebuilds the tables in the empty database.
         if (reset && await db.Database.CanConnectAsync()) await db.Database.ExecuteSqlRawAsync(DropAllTables);
         await db.Database.EnsureCreatedAsync();
+        await db.Database.ExecuteSqlRawAsync(AddNewColumns);
 
         // Each table is seeded on its own when empty, so seed files added later still load on next start.
         var dir = Path.Combine(contentRoot, "Seed");
@@ -33,6 +48,49 @@ public static class Seed
         if (!await db.Experts.AnyAsync()) await LoadAsync<Expert>(db, dir, "experts.json", keepIds: true);
         if (!await db.KbProjects.AnyAsync()) await LoadAsync<KbProject>(db, dir, "kb-projects.json", keepIds: true);
         if (!await db.KbDocuments.AnyAsync()) await LoadAsync<KbDocument>(db, dir, "kb-documents.json", keepIds: true);
+        if (!await db.Projects.AnyAsync()) await SeedProjectsAsync(db, dir);
+    }
+
+    private record SeedProject(string? Name, string? Customer, DateOnly? Deadline, string? OwnerName, string? UploadedBy);
+
+    private static readonly Dictionary<string, string> ContentTypes = new()
+    {
+        [".pdf"] = "application/pdf",
+        [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        [".md"] = "text/markdown",
+        [".txt"] = "text/plain",
+    };
+
+    /// <summary>Seed/projects/*/project.json + the tender files next to it become a ready-to-analyse project (analysis is not started).</summary>
+    private static async Task SeedProjectsAsync(NoClueDb db, string seedDir)
+    {
+        var root = Path.Combine(seedDir, "projects");
+        if (!Directory.Exists(root)) return;
+        foreach (var folder in Directory.GetDirectories(root).Order())
+        {
+            var meta = Path.Combine(folder, "project.json");
+            if (!File.Exists(meta)) continue;
+            var p = JsonSerializer.Deserialize<SeedProject>(await File.ReadAllTextAsync(meta), Options);
+            if (p is null || string.IsNullOrWhiteSpace(p.Name)) continue;
+
+            var project = await Endpoints.ProjectEndpoints.CreateProjectAsync(db, new Endpoints.CreateProjectRequest(p.Name, p.Customer, p.Deadline, p.OwnerName));
+            foreach (var file in Directory.GetFiles(folder).Order())
+            {
+                var ext = Path.GetExtension(file).ToLowerInvariant();
+                if (!ContentTypes.TryGetValue(ext, out var contentType)) continue;
+                try
+                {
+                    Endpoints.ProjectEndpoints.AddRfpFile(db, project.Id, Path.GetFileName(file), await File.ReadAllBytesAsync(file), contentType, p.UploadedBy ?? p.OwnerName);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Seed: skipped '{file}': {ex.Message}");
+                }
+            }
+            await db.SaveChangesAsync();
+        }
+        db.ChangeTracker.Clear();
     }
 
     private static async Task LoadAsync<T>(NoClueDb db, string dir, string file, bool keepIds) where T : class

@@ -2,17 +2,17 @@
 key: assumptions
 title: Assumptions & exclusions
 version: 1
-learnedFrom: "Hackathon v1, hand-written by the delivery office; modelled on the standard assumptions and exclusions catalogue and the Danubia Freight and Alpenland Spedition proposals"
+learnedFrom: "Hackathon v1, hand-written; modelled on the standard assumptions and exclusions catalogue and the Hofmann Menü-Manufaktur data warehouse tender"
 owner:
   roles: [project_manager]
-  fallbackRoles: [delivery_lead]
+  fallbackRoles: [solution_architect]
   skills: { delivery.planning: 2 }
   prefer: [same_industry, same_technology, free_capacity]
-  maxSectionsPerExpert: 2
+  maxSectionsPerExpert: 4
 contributors:
   - items: [out-of-scope]
     roles: [solution_architect]
-    fallbackRoles: [cloud_architect]
+    fallbackRoles: [project_manager]
     skills: { architecture.solution: 2 }
     prefer: [same_technology, free_capacity]
     why: "Technical exclusions must match the boundary of the proposed solution and must not contradict a MUST requirement"
@@ -20,7 +20,7 @@ contributors:
     roles: [bid_manager]
     skills: { bid.management: 2 }
     prefer: [free_capacity]
-    why: "The bid office keeps the clarification log and knows which client questions were answered"
+    why: "The bid lead keeps the clarification log and knows which client questions were answered"
 decisionItems: [out-of-scope, open-question-assumptions]
 inputs:
   rfp: [in scope, out of scope, not in scope, the client will provide, client responsibilities, dependencies, clarification questions, answers, assumptions, exclusions, licences, consumption costs, test data, environments, migration, subscription, key users]

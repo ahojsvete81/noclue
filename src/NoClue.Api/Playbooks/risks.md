@@ -2,26 +2,24 @@
 key: risks
 title: Risks & mitigation
 version: 1
-learnedFrom: "Hackathon v1, hand-written by the delivery office; modelled on the delivery risk catalogue, the project governance model and the risk reviews of Danubia Freight and Silesia Retail Group"
+learnedFrom: "Hackathon v1, hand-written; modelled on the delivery risk catalogue and the project governance model"
 owner:
-  roles: [delivery_lead]
-  fallbackRoles: [project_manager]
+  roles: [project_manager]
+  fallbackRoles: [solution_architect]
   skills: { delivery.risk: 2 }
   prefer: [same_industry, same_technology, free_capacity]
-  maxSectionsPerExpert: 2
+  maxSectionsPerExpert: 4
 contributors:
   - items: [technical-risks]
     roles: [solution_architect]
-    fallbackRoles: [cloud_architect]
     skills: { architecture.solution: 2 }
     prefer: [same_technology, free_capacity]
     why: "Technical risks come from the weak spots of the proposed architecture: integration, identity, hosting, load"
   - items: [commercial-risks]
-    roles: [legal_counsel]
-    fallbackRoles: [commercial_controller]
+    roles: [bid_manager]
     skills: { legal.contracts: 2 }
     prefer: [rfp_language, free_capacity]
-    why: "Contractual risks such as uncapped liability or penalties follow from the client's terms, which legal assesses"
+    why: "Contractual risks such as uncapped liability or penalties follow from the client's terms, which the bid lead assesses"
 decisionItems: [mitigations, risk-owners]
 inputs:
   rfp: [go-live, deadline, peak season, dependency, client will provide, not yet activated, third party, carrier, API, migration, identity, region, availability, penalty, liability, unlimited, payment, retention, warranty, MUST]
@@ -69,11 +67,11 @@ contractual risk. Length: about one page.
 
 | Item | Sourced when | Drafted when | Missing when |
 |---|---|---|---|
-| delivery-risks | Risks come from the catalogue and their RFP-specific trigger is quoted (date, dependency), or the delivery lead confirmed them | Delivery risks inferred from the plan without an RFP or catalogue basis | – (always at least drafted) |
+| delivery-risks | Risks come from the catalogue and their RFP-specific trigger is quoted (date, dependency), or the project manager confirmed them | Delivery risks inferred from the plan without an RFP or catalogue basis | – (always at least drafted) |
 | technical-risks | Risks come from the catalogue or from open points in *Solution*, with the RFP requirement quoted, or the architect confirmed them | Technical risks inferred by you | – |
 | commercial-risks | Each risk is tied to a quoted contract clause or commercial condition and assessed against the negotiation playbook, or legal confirmed it | Contract risks named but not assessed against the playbook | The RFP's contract terms were not found and nobody has reviewed them |
-| mitigations | Each mitigation is a catalogue mitigation adapted to this project, or the delivery lead confirmed it | Mitigations written by you | A high-impact risk has no mitigation |
-| risk-owners | Each owner is a role confirmed by the delivery lead; client-owned risks are named as such | Owners taken from the catalogue's typical owner | A risk has no owner |
+| mitigations | Each mitigation is a catalogue mitigation adapted to this project, or the project manager confirmed it | Mitigations written by you | A high-impact risk has no mitigation |
+| risk-owners | Each owner is a role confirmed by the project manager; client-owned risks are named as such | Owners taken from the catalogue's typical owner | A risk has no owner |
 
 `mitigations` and `risk-owners` are decision items: they are commitments Ardelin makes to the client, not facts in
 the RFP.

@@ -1,18 +1,8 @@
 import { NavLink } from 'react-router-dom'
 import { cx } from '../lib'
 import { BID_OWNER, usePersona } from '../persona'
+import { NoClueLogo } from './NoClueLogo'
 import { Avatar, Icon } from './ui'
-
-function Logo() {
-  return (
-    <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-      <rect width="32" height="32" rx="8" className="fill-ink" />
-      <rect x="7" y="9" width="18" height="3" rx="1.5" fill="var(--teal)" />
-      <rect x="7" y="14.5" width="12" height="3" rx="1.5" fill="var(--violet)" />
-      <rect x="7" y="20" width="7" height="3" rx="1.5" fill="var(--amber)" />
-    </svg>
-  )
-}
 
 const nav = [
   { to: '/', label: 'Projects', icon: 'grid', end: true },
@@ -28,9 +18,9 @@ export function Header() {
     <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 sm:gap-6 px-4 sm:px-6">
         <NavLink to="/" className="flex items-center gap-2.5">
-          <Logo />
+          <NoClueLogo variant="mark" className="size-10" />
           <span className="text-[17px] font-semibold tracking-[-0.02em]">
-            No<span className="text-violet">Clue</span>
+            No<span className="text-amber">Clue</span>
           </span>
         </NavLink>
 

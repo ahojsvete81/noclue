@@ -1,0 +1,411 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using NoClue.Api.Data;
+
+namespace NoClue.Api.Agents;
+
+/// <summary>
+/// Reviews expert answers in the background. Per section: debounce, coalesce all pending answers into one run,
+/// run once more afterwards if answers arrived meanwhile. Each run has its own DI scope. The agent proposes
+/// (one patch with Origin = answers) and asks follow-ups; it never changes items or content by itself.
+/// </summary>
+public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter events, IWebHostEnvironment env, ILogger<AnswerReviewer> log)
+{
+    public static TimeSpan Debounce { get; set; } = TimeSpan.FromSeconds(5);
+
+    private sealed class Slot { public CancellationTokenSource? Delay; public bool Running; public bool Again; }
+    private readonly Dictionary<int, Slot> _slots = [];
+    private readonly Lock _gate = new();
+
+    /// <summary>Schedules a review of the section's pending answers (debounced unless <paramref name="immediate"/>).</summary>
+    public void Schedule(int sectionId, bool immediate = false)
+    {
+        Slot slot;
+        CancellationTokenSource cts;
+        lock (_gate)
+        {
+            if (!_slots.TryGetValue(sectionId, out slot!)) _slots[sectionId] = slot = new Slot();
+            if (slot.Running) { slot.Again = true; return; }   // picked up right after the current run
+            slot.Delay?.Cancel();
+            slot.Delay = cts = new CancellationTokenSource();
+        }
+        _ = Task.Run(async () =>
+        {
+            if (!immediate)
+            {
+                await AgentStatus.SetAsync(scopes, sectionId, AgentStates.Queued, "Waiting a few seconds for more answers…");
+                try { await Task.Delay(Debounce, cts.Token); } catch (OperationCanceledException) { return; }
+            }
+            lock (_gate)
+            {
+                if (slot.Delay != cts) return;           // a newer schedule replaced this one
+                slot.Delay = null;
+                if (slot.Running) { slot.Again = true; return; }
+                slot.Running = true;
+                slot.Again = false;
+            }
+            while (true)
+            {
+                await RunSafeAsync(sectionId);
+                lock (_gate)
+                {
+                    if (!slot.Again) { slot.Running = false; break; }
+                    slot.Again = false;
+                }
+            }
+        });
+    }
+
+    private async Task RunSafeAsync(int sectionId)
+    {
+        try { await ReviewAsync(sectionId, allowRerun: true); }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Answer review of section {Id} failed", sectionId);
+            await AgentStatus.SetAsync(scopes, sectionId, AgentStates.Idle, $"Review failed: {EventWriter.Trim(ex.Message, 160)}");
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<NoClueDb>();
+            var s = await db.Sections.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sectionId);
+            if (s is not null) await events.WriteAsync(s.ProjectId, s.Id, "error", $"{s.Title} · answer review failed: {EventWriter.Trim(ex.Message, 300)}");
+        }
+    }
+
+    // ---------- one review run ----------
+
+    private sealed record Review(string QuestionId, string Verdict, string Note, string? FollowUp);
+    private sealed record ReviewResult(List<Review> Reviews, string? NewContent, List<ItemUpdate> Updates, string Summary, List<(string Key, string Note)> CrossNotes);
+
+    private static readonly Regex NonAnswer = new(
+        @"^\W*(i\s+)?(don'?t|do not|dont)\s+know|^\W*(no idea|not sure|unknown|n/?a|tbd|nevím|nevim|netuším|nevíme|zatím nevíme|not decided|no)\W*$|\b(don'?t|do not) know\b|\bnevím\b|\bnetuším\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>"I don't know", "no", "nevím" … — such an answer never makes an item sourced.</summary>
+    public static bool IsNonAnswer(string answer)
+        => answer.Trim().Length < 80 && NonAnswer.IsMatch(answer.Trim());
+
+    private async Task ReviewAsync(int sectionId, bool allowRerun)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<NoClueDb>();
+        var loop = scope.ServiceProvider.GetRequiredService<AgentLoop>();
+        var s = await db.Sections.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sectionId);
+        if (s is null) return;
+        var pending = s.Questions.Where(q => q.Status == "answered" && q.AgentVerdict == AnswerVerdict.Pending && !string.IsNullOrWhiteSpace(q.Answer)).ToList();
+        if (pending.Count == 0)
+        {
+            await AgentStatus.SetAsync(scopes, sectionId, AgentStates.Idle, "No new answers to review");
+            return;
+        }
+
+        var who = string.Join(", ", pending.Select(q => q.AnsweredBy ?? "an expert").Distinct());
+        var working = $"Reviewing {pending.Count} answer{(pending.Count == 1 ? "" : "s")} from {who}";
+        await AgentStatus.SetAsync(scopes, sectionId, AgentStates.Working, working);
+        await events.WriteAsync(s.ProjectId, s.Id, "info", $"{s.Title} · {working}");
+
+        var config = await db.SectionConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Key == s.ConfigKey);
+        var ctx = await KnowledgeContext.LoadAsync(db, s.ProjectId, CancellationToken.None);
+        var playbook = Playbooks.Get(env.ContentRootPath, s.ConfigKey);
+        var others = await db.Sections.AsNoTracking().Where(x => x.ProjectId == s.ProjectId && x.Id != s.Id).OrderBy(x => x.Order)
+            .Select(x => new { x.ConfigKey, x.Title, x.ReadinessPct }).ToListAsync();
+
+        ReviewResult? result = null;
+        var profile = new AgentProfile
+        {
+            Name = "answer-reviewer",
+            SystemPrompt = SystemPrompt,
+            Tools = [SharedTools.SearchKnowledge(ctx, config is null ? [] : SectionDrafter.BoostTags(config, playbook)), SharedTools.ReadRfp(ctx)],
+            TerminalTool = "submit_review",
+            TerminalDescription = "Submit the review: a verdict per answer, follow-up questions, the proposed new content and item updates. Ends the run.",
+            TerminalSchema = ReviewSchema,
+            MaxTurns = 8,
+            OnTerminal = (args, attempt) =>
+            {
+                var errors = new List<string>();
+                var r = Validate(args, s, pending, ctx, playbook, others.Select(o => o.ConfigKey).ToHashSet(), errors, final: attempt >= 2);
+                if (errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", errors.Select(e => "- " + e)));
+                result = r;
+                return Task.FromResult<string?>(null);
+            },
+        };
+        var messages = new List<LlmMessage>
+        {
+            new("system", SystemPrompt),
+            new("user", BuildTask(s, config, playbook, pending, ctx, others.Select(o => (o.ConfigKey, o.Title, o.ReadinessPct)).ToList())),
+        };
+        var run = await loop.RunAsync(profile, messages, s.ProjectId, s.Id, $"{s.Title} · review", CancellationToken.None);
+        if (!run.Finished || result is null) throw new InvalidOperationException("The reviewer did not submit a review.");
+
+        // Apply against the current section; if it changed meanwhile, review once more against the new version.
+        var section = await db.Sections.FirstAsync(x => x.Id == sectionId);
+        if (section.Version != s.Version && allowRerun)
+        {
+            await events.WriteAsync(s.ProjectId, s.Id, "info", $"{s.Title} · the section changed while reviewing (v{s.Version} → v{section.Version}); reviewing again");
+            db.ChangeTracker.Clear();
+            await ReviewAsync(sectionId, allowRerun: false);
+            return;
+        }
+        await ApplyAsync(db, section, pending, result, ctx);
+    }
+
+    private async Task ApplyAsync(NoClueDb db, Section section, List<SectionQuestion> pending, ReviewResult r, KnowledgeContext ctx)
+    {
+        var used = r.Reviews.Where(x => x.Verdict == AnswerVerdict.Used).ToList();
+        var content = string.IsNullOrWhiteSpace(r.NewContent) || r.NewContent.Trim() == section.Content.Trim() ? null : r.NewContent.Trim();
+        SectionPatch? patch = null;
+        if (content is not null || r.Updates.Count > 0)
+        {
+            var older = await db.SectionPatches.Where(p => p.SectionId == section.Id && p.Status == "proposed" && p.Origin == "answers").ToListAsync();
+            foreach (var o in older) { o.Status = "superseded"; o.DecidedBy = "NoClue"; o.DecidedAt = DateTime.UtcNow; }
+            patch = new SectionPatch
+            {
+                SectionId = section.Id, BaseVersion = section.Version, Origin = "answers",
+                QuestionIds = (used.Count > 0 ? used : r.Reviews).Select(x => x.QuestionId).ToList(),
+                Summary = r.Summary, NewContent = content, ItemUpdates = r.Updates,
+            };
+            db.SectionPatches.Add(patch);
+            await db.SaveChangesAsync();
+            if (older.Count > 0)
+                await events.WriteAsync(section.ProjectId, section.Id, "info", $"{section.Title} · earlier proposed change{(older.Count == 1 ? "" : "s")} {string.Join(", ", older.Select(o => "#" + o.Id))} superseded by #{patch.Id}");
+        }
+
+        var followUps = new List<SectionQuestion>();
+        var answerEvents = new List<string>();
+        foreach (var rv in r.Reviews)
+        {
+            var q = section.Questions.FirstOrDefault(x => x.Id == rv.QuestionId);
+            if (q is null) continue;   // deleted meanwhile
+            q.AgentVerdict = rv.Verdict;
+            q.AgentNote = rv.Note;
+            q.PatchId = rv.Verdict == AnswerVerdict.Used ? patch?.Id : null;
+            answerEvents.Add($"{section.Title} · {q.AnsweredBy ?? "Expert"}'s answer to \"{EventWriter.Trim(q.Text, 80)}\" → {rv.Verdict}: {rv.Note}");
+            if (rv.FollowUp is null) continue;
+            var answerer = ctx.Experts.FirstOrDefault(e => e.Name.Equals(q.AnsweredBy ?? "", StringComparison.OrdinalIgnoreCase));
+            var f = new SectionQuestion
+            {
+                Text = rv.FollowUp, ItemKey = q.ItemKey, FollowUpOf = q.Id,
+                AssigneeExpertId = answerer?.Id ?? q.AssigneeExpertId,
+                AssigneeReason = answerer is not null ? $"Follow-up to {answerer.Name}'s answer" : q.AssigneeReason,
+            };
+            followUps.Add(f);
+        }
+        section.Questions.AddRange(followUps);
+        section.UpdatedAt = DateTime.UtcNow;
+        Readiness.Apply(section);   // items are unchanged; status follows the open questions
+        await db.SaveChangesAsync();
+
+        var taskNotes = new List<string>();
+        foreach (var id in followUps.Select(f => f.AssigneeExpertId).OfType<int>().Distinct())
+        {
+            var change = await QuestionTasks.SyncAsync(db, section, id);
+            if (change is not null) taskNotes.Add($"{ctx.Experts.FirstOrDefault(e => e.Id == id)?.Name ?? $"expert {id}"}: {change}");
+        }
+        await db.SaveChangesAsync();
+
+        foreach (var e in answerEvents) await events.WriteAsync(section.ProjectId, section.Id, "info", e);
+        foreach (var f in followUps)
+            await events.WriteAsync(section.ProjectId, section.Id, "info",
+                $"{section.Title} · follow-up for {ctx.Experts.FirstOrDefault(e => e.Id == f.AssigneeExpertId)?.Name ?? "the owner"}: {f.Text}");
+        if (taskNotes.Count > 0) await events.WriteAsync(section.ProjectId, section.Id, "info", $"{section.Title} · tasks: {string.Join("; ", taskNotes)}");
+        foreach (var (key, note) in r.CrossNotes)
+        {
+            var title = (await db.Sections.AsNoTracking().FirstOrDefaultAsync(x => x.ProjectId == section.ProjectId && x.ConfigKey == key))?.Title ?? key;
+            await events.WriteAsync(section.ProjectId, section.Id, "info", $"Affects {title}: {note}");
+        }
+
+        var parts = new List<string>();
+        if (used.Count > 0) parts.Add($"Used {used.Count} answer{(used.Count == 1 ? "" : "s")}");
+        var insufficient = r.Reviews.Count(x => x.Verdict == AnswerVerdict.Insufficient);
+        var conflict = r.Reviews.Count(x => x.Verdict == AnswerVerdict.Conflict);
+        if (conflict > 0) parts.Add($"found {conflict} conflict{(conflict == 1 ? "" : "s")}");
+        if (followUps.Count > 0) parts.Add($"asked {followUps.Count} follow-up{(followUps.Count == 1 ? "" : "s")}");
+        else if (insufficient > 0) parts.Add($"{insufficient} answer{(insufficient == 1 ? "" : "s")} not usable");
+        if (patch is not null) parts.Add($"change #{patch.Id} waiting for acceptance");
+        var summary = parts.Count == 0 ? "Reviewed the answers, nothing to change" : string.Join(", ", parts);
+        summary = char.ToUpperInvariant(summary[0]) + summary[1..];
+
+        await events.WriteAsync(section.ProjectId, section.Id, "result",
+            $"{section.Title} · {summary}" + (patch is null ? "" : $" · {EventWriter.Trim(patch.Summary, 160)}"));
+        await AgentStatus.SetAsync(scopes, section.Id, AgentStates.Idle, summary);
+    }
+
+    private static ReviewResult Validate(JsonElement args, Section s, List<SectionQuestion> pending, KnowledgeContext ctx, Playbook? pb,
+        HashSet<string> otherKeys, List<string> errors, bool final)
+    {
+        var byId = new Dictionary<string, JsonElement>();
+        if (args.TryGetProperty("reviews", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var el in arr.EnumerateArray())
+            {
+                var id = AgentLoop.Str(el, "questionId");
+                if (pending.All(q => q.Id != id)) { errors.Add($"unknown questionId '{id}'"); continue; }
+                if (!byId.TryAdd(id, el)) errors.Add($"questionId '{id}' reviewed twice");
+            }
+        else errors.Add("reviews must be an array");
+
+        var reviews = new List<Review>();
+        foreach (var q in pending)
+        {
+            if (!byId.TryGetValue(q.Id, out var el))
+            {
+                errors.Add($"answer to question '{q.Id}' was not reviewed");
+                reviews.Add(new Review(q.Id, AnswerVerdict.Insufficient, "The agent could not assess this answer.", $"Could you add more detail: {q.Text}"));
+                continue;
+            }
+            var verdict = AgentLoop.Str(el, "verdict").Trim().ToLowerInvariant();
+            var note = AgentLoop.Str(el, "note").Trim();
+            var follow = AgentLoop.Str(el, "followUp").Trim();
+            if (verdict is not (AnswerVerdict.Used or AnswerVerdict.Insufficient or AnswerVerdict.Conflict))
+            {
+                errors.Add($"question '{q.Id}': verdict must be used, insufficient or conflict");
+                verdict = AnswerVerdict.Insufficient;
+            }
+            if (verdict == AnswerVerdict.Used && IsNonAnswer(q.Answer!))
+            {
+                errors.Add($"question '{q.Id}': the answer \"{q.Answer}\" does not give the information; use insufficient and ask a follow-up");
+                verdict = AnswerVerdict.Insufficient;
+            }
+            if (verdict != AnswerVerdict.Used && follow.Length == 0)
+            {
+                errors.Add($"question '{q.Id}': {verdict} needs a followUp question");
+                follow = $"Could you be more specific: {q.Text}";
+            }
+            if (note.Length == 0)
+            {
+                errors.Add($"question '{q.Id}': note is required (one sentence for the user)");
+                note = verdict == AnswerVerdict.Used ? "Used in the proposed change." : "Not enough to update the section; a follow-up was asked.";
+            }
+            reviews.Add(new Review(q.Id, verdict, note, verdict == AnswerVerdict.Used ? null : follow));
+        }
+
+        // Only answers judged "used" may be cited; "don't know" can never source an item.
+        var usedTexts = reviews.Where(r => r.Verdict == AnswerVerdict.Used).Select(r => pending.First(q => q.Id == r.QuestionId).Answer!).ToList();
+        var check = new GroundingCheck(ctx, usedTexts, s.Id, pb?.DecisionItems, expertQuoteRequired: true);
+        var updates = new List<ItemUpdate>();
+        if (args.TryGetProperty("itemUpdates", out var ups) && ups.ValueKind == JsonValueKind.Array)
+            foreach (var u in ups.EnumerateArray())
+            {
+                var key = AgentLoop.Str(u, "key");
+                var item = s.Items.FirstOrDefault(i => i.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+                if (item is null) { errors.Add($"unknown item key '{key}'"); continue; }
+                if (item.State == ItemState.Approved) { errors.Add($"item '{key}' is approved by the expert; do not change it"); continue; }
+                if (updates.Any(x => x.Key == item.Key)) { errors.Add($"item '{key}' listed twice"); continue; }
+                var (state, itemNote, sources) = check.CheckItem(u, item.Key);
+                var reason = AgentLoop.Str(u, "reason").Trim();
+                if (reason.Length == 0) { errors.Add($"item '{key}': reason is required (one sentence for the user)"); reason = itemNote ?? "Based on the expert's answer"; }
+                if (state == item.State && sources.Count == 0) continue;   // no real change
+                updates.Add(new ItemUpdate { Key = item.Key, State = state, Note = itemNote, Sources = sources, Reason = reason });
+            }
+        errors.AddRange(check.Errors);
+
+        var newContent = AgentLoop.Str(args, "newContent");
+        if (reviews.Any(r => r.Verdict == AnswerVerdict.Used) && string.IsNullOrWhiteSpace(newContent) && updates.Count == 0)
+            errors.Add("an answer is used but neither newContent nor itemUpdates change anything");
+
+        var cross = new List<(string, string)>();
+        if (args.TryGetProperty("crossSectionNotes", out var cn) && cn.ValueKind == JsonValueKind.Array)
+            foreach (var c in cn.EnumerateArray())
+            {
+                var key = AgentLoop.Str(c, "sectionKey");
+                var note = AgentLoop.Str(c, "note").Trim();
+                if (!otherKeys.Contains(key)) { errors.Add($"crossSectionNotes: unknown section key '{key}'"); continue; }
+                if (note.Length > 0) cross.Add((key, note));
+            }
+
+        var summary = AgentLoop.Str(args, "summary").Trim();
+        if (summary.Length == 0) summary = "Update based on expert answers";
+        return new ReviewResult(reviews, newContent, updates, summary, cross);
+    }
+
+    private const string SystemPrompt = """
+You are the NoClue review agent. Experts of our bid team answered questions about ONE section of a proposal that answers
+a customer RFP. You review every answer and turn the usable ones into ONE proposed change of the section. You never apply
+anything yourself: the section owner accepts or rejects your change.
+
+For each answer decide a verdict:
+- "used": the answer gives the fact or decision the question asked for and fits the RFP, the knowledge base and the section.
+- "insufficient": it does not really answer ("I don't know", "no", "not decided yet", vague, only half of what was asked).
+- "conflict": it contradicts the RFP, the knowledge base, the current content or another answer.
+note: ONE plain sentence for the user saying what you did with the answer and why, e.g.
+  "Used: the total of EUR 1.35 M is now in the price table." / "Not enough: no figure was given, so I asked for the total price."
+followUp (required for insufficient and conflict): one concrete question the same expert can answer in one or two sentences.
+  For a conflict, name both sides ("The RFP says 30 June 2027, your answer says 1 September 2027 — which date do we commit to?").
+
+newContent: the FULL markdown body of the section with the used answers woven in (replace the matching **[TBD …]**
+placeholders, keep everything else as it is). Omit it when no answer is used.
+itemUpdates: only items whose state changes because of the used answers, each with
+  - state (missing | drafted | sourced), note, reason (one sentence for the user, e.g. "total price from Jiří Baláš's answer"),
+  - sources: cite an answer as { kind: "expert", ref: "expert:<name of who answered>", quote: <a verbatim part of the answer> }.
+An answer that says "don't know", "no" or "not decided" never makes an item sourced. Decision items need a KB, material or
+expert source; an expert answer that states the decision is such a source.
+crossSectionNotes: when a used answer affects another section (price, dates, team, scope, legal position), add
+{ sectionKey, note } so that section's owner can follow up.
+summary: one sentence describing the proposed change.
+
+Never invent anything beyond the answers, the RFP, the knowledge base and the current content. Never state readiness
+percentages. Write the section content in the RFP language; notes and follow-up questions in the language of the answers.
+Use search_knowledge / read_rfp only if you need to check an answer. Then call submit_review once.
+""";
+
+    private const string ReviewSchema = """
+{"type":"object","properties":{
+ "reviews":{"type":"array","items":{"type":"object","properties":{
+   "questionId":{"type":"string"},
+   "verdict":{"type":"string","enum":["used","insufficient","conflict"]},
+   "note":{"type":"string","description":"One sentence for the user: what you did with the answer and why."},
+   "followUp":{"type":"string","description":"Required for insufficient / conflict."}},"required":["questionId","verdict","note"]}},
+ "newContent":{"type":"string","description":"Full new markdown body of the section, or omit."},
+ "itemUpdates":{"type":"array","items":{"type":"object","properties":{
+   "key":{"type":"string"},
+   "state":{"type":"string","enum":["missing","drafted","sourced"]},
+   "note":{"type":"string"},
+   "reason":{"type":"string","description":"One sentence for the user: why this change."},
+   "sources":{"type":"array","items":{"type":"object","properties":{
+     "kind":{"type":"string","enum":["expert","rfp","material","kb_document","kb_project"]},
+     "ref":{"type":"string"},"quote":{"type":"string"}},"required":["kind","ref"]}}},
+   "required":["key","state","reason"]}},
+ "summary":{"type":"string"},
+ "crossSectionNotes":{"type":"array","items":{"type":"object","properties":{
+   "sectionKey":{"type":"string"},"note":{"type":"string"}},"required":["sectionKey","note"]}}},
+ "required":["reviews","summary"]}
+""";
+
+    private static string BuildTask(Section s, SectionConfig? cfg, Playbook? pb, List<SectionQuestion> pending, KnowledgeContext ctx,
+        List<(string Key, string Title, int Readiness)> others)
+    {
+        var sb = new StringBuilder();
+        var p = ctx.Project;
+        sb.AppendLine($"Project: {p.Name} for {p.Customer}" + (p.Deadline is { } d ? $", deadline {d:yyyy-MM-dd}" : ""));
+        sb.AppendLine($"Section {s.Number} \"{s.Title}\" (key {s.ConfigKey}, version {s.Version}).");
+        if (cfg is not null) sb.AppendLine($"What it must contain: {cfg.Content}");
+        sb.AppendLine($"RFP language: {SectionDrafter.DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)))}");
+        if (pb is not null) sb.AppendLine("\n" + SectionDrafter.PlaybookBlock(pb));
+
+        sb.AppendLine("\nChecklist items (key · state · note):");
+        foreach (var i in s.Items)
+            sb.AppendLine($"- {i.Key}{(pb?.DecisionItems.Contains(i.Key) == true ? " [decision item]" : "")} (weight {i.Weight}) {i.Text} · {i.State}{(i.Note is null ? "" : " · " + i.Note)}");
+
+        sb.AppendLine("\nAnswers to review:");
+        foreach (var q in pending)
+        {
+            sb.AppendLine($"- questionId {q.Id}{(q.ItemKey is null ? "" : $" (item {q.ItemKey})")}{(q.FollowUpOf is null ? "" : $" (follow-up of {q.FollowUpOf})")}");
+            sb.AppendLine($"  Question: {q.Text}");
+            sb.AppendLine($"  Answered by {q.AnsweredBy ?? "an expert"}: {q.Answer}");
+        }
+        var open = s.Questions.Where(q => q.Status == "open").ToList();
+        if (open.Count > 0)
+        {
+            sb.AppendLine("\nOther open questions (do not repeat them as follow-ups):");
+            foreach (var q in open) sb.AppendLine($"- {q.Text}{(q.ItemKey is null ? "" : $" (item {q.ItemKey})")}");
+        }
+        var earlier = s.Questions.Where(q => q.Status == "answered" && q.AgentVerdict is not null && q.AgentVerdict != AnswerVerdict.Pending).ToList();
+        if (earlier.Count > 0)
+        {
+            sb.AppendLine("\nEarlier answers (already reviewed, for consistency):");
+            foreach (var q in earlier) sb.AppendLine($"- {q.Text} → {q.AnsweredBy}: {q.Answer} [{q.AgentVerdict}]");
+        }
+        sb.AppendLine("\nOther sections of the proposal (for crossSectionNotes): " + string.Join(", ", others.Select(o => $"{o.Key} ({o.Title})")));
+        sb.AppendLine($"\nCurrent content:\n<<<\n{(s.Content.Length == 0 ? "(empty)" : EventWriter.Trim(s.Content, 9000))}\n>>>");
+        return sb.ToString();
+    }
+}

@@ -13,7 +13,7 @@ const tabs = [
   { key: 'projects', label: 'Past projects' },
   { key: 'documents', label: 'Documents' },
   { key: 'sections', label: 'Section configuration' },
-  { key: 'playbooks', label: 'Playbooks' },
+  { key: 'playbooks', label: 'Agent playbooks' },
 ] as const
 type TabKey = (typeof tabs)[number]['key']
 

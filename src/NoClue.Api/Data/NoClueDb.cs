@@ -51,6 +51,7 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
         {
             e.HasIndex(x => x.SectionId);
             e.Property(x => x.ItemUpdates).AsJson();
+            e.Property(x => x.QuestionIds).AsJson();
         });
         b.Entity<ChatMessage>(e => e.HasIndex(x => x.SectionId));
         b.Entity<TaskItem>(e => e.HasIndex(x => x.ProjectId));

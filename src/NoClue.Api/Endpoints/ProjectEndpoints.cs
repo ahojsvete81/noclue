@@ -16,38 +16,7 @@ public static class ProjectEndpoints
         api.MapPost("/projects", async (NoClueDb db, CreateProjectRequest req) =>
         {
             if (string.IsNullOrWhiteSpace(req.Name)) return Results.BadRequest(new { message = "Name is required." });
-            var project = new Project
-            {
-                Name = req.Name.Trim(),
-                Customer = req.Customer?.Trim() ?? "",
-                Deadline = req.Deadline,
-                OwnerName = req.OwnerName?.Trim() ?? "",
-            };
-            db.Projects.Add(project);
-            await db.SaveChangesAsync();
-
-            var configs = await db.SectionConfigs.OrderBy(c => c.Order).ToListAsync();
-            foreach (var c in configs)
-            {
-                db.Sections.Add(new Section
-                {
-                    ProjectId = project.Id,
-                    ConfigKey = c.Key,
-                    Number = c.Number,
-                    Order = c.Order,
-                    Title = c.Title,
-                    FillMode = c.FillMode,
-                    Status = SectionStatus.Pending,
-                    Version = 1,
-                    ReadinessPct = 0,
-                    Items = c.Checklist.Select(i => new SectionItem
-                    {
-                        Key = i.Key, Text = i.Text, Weight = i.Weight, State = ItemState.Missing,
-                    }).ToList(),
-                });
-            }
-            db.Log(project.Id, null, $"{Core.Who(req.OwnerName)} created project '{project.Name}' with {configs.Count} sections");
-            await db.SaveChangesAsync();
+            var project = await CreateProjectAsync(db, req);
             return Results.Ok(project);
         });
 
@@ -120,6 +89,65 @@ public static class ProjectEndpoints
         });
 
         return api;
+    }
+
+    /// <summary>Creates a project with one Section per SectionConfig (checklist items Missing) and logs it. Shared by POST /projects and the seed.</summary>
+    internal static async Task<Project> CreateProjectAsync(NoClueDb db, CreateProjectRequest req)
+    {
+        var project = new Project
+        {
+            Name = req.Name!.Trim(),
+            Customer = req.Customer?.Trim() ?? "",
+            Deadline = req.Deadline,
+            OwnerName = req.OwnerName?.Trim() ?? "",
+        };
+        db.Projects.Add(project);
+        await db.SaveChangesAsync();
+
+        var configs = await db.SectionConfigs.OrderBy(c => c.Order).ToListAsync();
+        foreach (var c in configs)
+        {
+            db.Sections.Add(new Section
+            {
+                ProjectId = project.Id,
+                ConfigKey = c.Key,
+                Number = c.Number,
+                Order = c.Order,
+                Title = c.Title,
+                FillMode = c.FillMode,
+                Status = SectionStatus.Pending,
+                Version = 1,
+                ReadinessPct = 0,
+                Items = c.Checklist.Select(i => new SectionItem
+                {
+                    Key = i.Key, Text = i.Text, Weight = i.Weight, State = ItemState.Missing,
+                }).ToList(),
+            });
+        }
+        db.Log(project.Id, null, $"{Core.Who(req.OwnerName)} created project '{project.Name}' with {configs.Count} sections");
+        await db.SaveChangesAsync();
+        return project;
+    }
+
+    /// <summary>Adds an RFP file (text extracted like an upload) to a project and logs it. Does not save.</summary>
+    internal static ProjectFile AddRfpFile(NoClueDb db, int projectId, string fileName, byte[] bytes, string contentType, string? uploadedBy)
+    {
+        var extracted = TextExtract.Extract(bytes, fileName, contentType);
+        var entity = new ProjectFile
+        {
+            ProjectId = projectId,
+            Kind = "rfp",
+            FileName = Path.GetFileName(fileName),
+            ContentType = contentType,
+            SizeBytes = bytes.LongLength,
+            PageCount = extracted.PageCount,
+            Text = extracted.Text,
+            UploadedBy = uploadedBy?.Trim() ?? "",
+        };
+        db.ProjectFiles.Add(entity);
+        db.Log(projectId, null, $"{Core.Who(uploadedBy)} uploaded RFP '{entity.FileName}'"
+            + (entity.PageCount > 0 ? $" ({entity.PageCount} pages)" : "") + $", {entity.Text.Length} characters of text");
+        return entity;
     }
 
     /// <summary>Reads an uploaded file into a ProjectFile with extracted text (ProjectId / Kind / SectionId set by the caller).</summary>

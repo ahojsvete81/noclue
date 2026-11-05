@@ -2,19 +2,19 @@
 key: cover-letter
 title: Cover letter
 version: 1
-learnedFrom: "Hackathon v1, hand-written by the bid team; modelled on the cover letters of the Danubia Freight and Alpenland Spedition proposals and the standard win themes in the Ardelin company profile 2026"
+learnedFrom: "Hackathon v1, hand-written by the bid team; modelled on the Hofmann Menü-Manufaktur data warehouse tender response and the standard win themes in the Ardelin group presentation 2026"
 owner:
   roles: [bid_manager]
-  fallbackRoles: [presales_consultant]
+  fallbackRoles: [project_manager]
   skills: { bid.management: 2 }
   prefer: [same_industry, rfp_language, free_capacity]
-  maxSectionsPerExpert: 3
+  maxSectionsPerExpert: 4
 contributors:
   - items: [commitment]
-    roles: [delivery_lead]
+    roles: [project_manager]
     skills: { delivery.leadership: 2 }
     prefer: [same_industry, free_capacity]
-    why: "The accountable executive must stand behind the go-live and scope promise the letter makes"
+    why: "The accountable delivery lead must stand behind the go-live and scope promise the letter makes"
 decisionItems: [win-themes, commitment, contact]
 inputs:
   rfp: [contracting authority, RFP reference, contact, procurement manager, cover letter, authorised representative, signed, submission deadline, language, evaluation criteria, weight, objectives, go-live]
@@ -81,7 +81,7 @@ Length: one page, at most about 300 words. Write in the proposal language the RF
 |---|---|---|---|
 | addressee | Legal name, contact person and RFP reference are copied from the RFP (with page) | The entity and reference are found but the contact person or address is incomplete | The RFP names neither a contracting authority nor a reference |
 | win-themes | Three themes, each tied to a weighted evaluation criterion, each backed by a sourced fact from another section, and confirmed by the bid manager | Themes adapted from the company profile and other sections, not yet confirmed | No evaluation criteria and no proof in the other sections |
-| commitment | Scope, go-live and validity match sourced items in *Delivery* and *Commercial*, and the delivery lead confirmed the wording | Wording drafted from sections that are themselves only drafted | The go-live date or offer validity is missing in *Delivery* / *Commercial* |
+| commitment | Scope, go-live and validity match sourced items in *Delivery* and *Commercial*, and the project manager confirmed the wording | Wording drafted from sections that are themselves only drafted | The go-live date or offer validity is missing in *Delivery* / *Commercial* |
 | contact | The contact comes from the company profile (bid office contact) or the bid manager named the person | A person taken from the routing result but not confirmed as bid contact | Nobody named |
 
 `win-themes`, `commitment` and `contact` are decision items: the RFP tells us what the client values, not what we
@@ -105,7 +105,7 @@ promise or who speaks for Ardelin.
 - Mention the price only if the bid manager asks for it, and then only the sourced total from *Commercial*.
 - Do not write "fully compliant" if *Solution* has partial compliance or *Legal remarks* lists deviations; say
   "with the deviations listed in Section 10".
-- The signing entity must match *Team*; Ardelin Services s.r.o. never contracts with clients.
+- The signing entity must match *Team*; Only the contracting entity named in the company profile signs, never a delivery-only group company.
 - Leave the signatory as **[TBD]** until the bid manager names an authorised representative.
 
 ## Working with the expert

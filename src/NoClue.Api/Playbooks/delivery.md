@@ -2,19 +2,14 @@
 key: delivery
 title: Delivery approach & timeline
 version: 1
-learnedFrom: "Hackathon v1, hand-written by the bid team; modelled on the Danubia Freight and Alpenland Spedition proposals"
+learnedFrom: "Hackathon v1, hand-written; modelled on the Ardelin delivery approach (assessment, pilot, MVP, scale) in the group presentation 2026"
 owner:
   roles: [project_manager]
-  fallbackRoles: [delivery_lead]
+  fallbackRoles: [solution_architect]
   skills: { delivery.planning: 2, delivery.agile: 1 }
   prefer: [same_industry, same_technology, free_capacity, rfp_language]
-  maxSectionsPerExpert: 2
-contributors:
-  - items: [resource-plan]
-    roles: [delivery_lead]
-    skills: { delivery.leadership: 2 }
-    prefer: [free_capacity]
-    why: "Staffing needs the delivery lead's view of who is actually free"
+  maxSectionsPerExpert: 4
+contributors: []
 decisionItems: [timeline, resource-plan, phases-milestones]
 inputs:
   rfp: [go-live, milestone, phase, timeline, schedule, start date, acceptance, client responsibilities, dependency, availability of client staff, hypercare]
