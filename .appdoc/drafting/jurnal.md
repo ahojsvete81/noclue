@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-11-13 — Closed-form questions (W3; branch `dev/w3`)
+- **Why:** free-text, often compound questions (~6 per section, up to 10) flooded the experts; partial answers to
+  compound questions got lost in follow-ups.
+- **What:** new [`QuestionForms`](../../src/NoClue.Api/Agents/QuestionForms.cs): prompt rules and schema fields for the
+  drafter's questions and the reviewer's follow-ups (`followUpForm`), deterministic validation (confirm only with a
+  suggestion, choice 2–5 options, a suggestion with a figure / date / requirement ID only with a source that contains it,
+  otherwise dropped and traced), engine-computed `points`, duplicate merge, max 5 open questions per draft. Reviewer:
+  understands the forms, reads `uploaded: <file>` section materials (`read_materials` tool added), a bare "yes" to a
+  confirm states the suggestion, a partial answer is `used` with a follow-up for the rest, follow-ups that repeat an
+  open question are not asked. The assistant only sees the forms in its context.
+- **Verified:** see [workspace journal](../workspace/jurnal.md) (demo RFP and the DWH/BI pilot case, before / after,
+  five closed-form answers reviewed).
+- **Impact:** a section with more than 5 missing items leaves some without a question (they stay missing, listed in the
+  owner's task and the trace). Reviewer fix for partial answers is minimal; the full rework is DR-12.
+
 ## 2026-11-13 — Requirement coverage check, issues separated from requirements (DR-02, DR-10; branch `dev/dr02`)
 - **Why:** the compliance matrix was never checked against the brief: a missing row or an unsupported "Full" on a
   MUST requirement (a contractual promise) went out unnoticed. And the brief listed the IDs of the demo annex's

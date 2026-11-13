@@ -1,6 +1,6 @@
 # Drafting — how sections are written and checked
 
-Verified against the code on 2026-11-13 (DR-02 / DR-10 and DR-05 / DR-08 merged on main).
+Verified against the code on 2026-11-13 (DR-02 / DR-10, DR-05 / DR-08 merged on main; W3 closed-form questions on `dev/w3`).
 
 ## Flow of an analysis (`POST /projects/{id}/analyze`)
 
@@ -33,12 +33,12 @@ Verified against the code on 2026-11-13 (DR-02 / DR-10 and DR-05 / DR-08 merged 
    passages for the playbook's signals, comparable past projects, up to two **winning sections** of the same type (see
    below), the RFP brief, and the RFP text (40 000 chars). Tools: `search_knowledge`, `read_rfp`,
    `get_section`, `read_materials`. Terminal tool `submit_section`: items with states and sources, markdown
-   content, questions, optional `derivedFigures`.
+   content, questions (closed form, see *Questions* below), optional `derivedFigures`.
 4. **Checks on submit** (one correction round, then the result is applied with downgrades):
    - [`GroundingCheck`](../../src/NoClue.Api/Agents/GroundingCheck.cs): RFP / material quotes must be verbatim
      (an RFP annex quoted as material and vice versa is accepted under the right kind); KB refs must exist;
      `sourced` without a valid source → `drafted`; decision items sourced only by RFP quotes → `drafted`;
-     every `missing` item needs a question.
+     every `missing` item needs a question (before the cap of 5, see *Questions*).
    - [`FactCheck`](../../src/NoClue.Api/Agents/FactCheck.cs) (deterministic): numbers (incl. grouped thousands,
      decimal comma, "1,2 mil."), dates (ISO, `4. 12. 2026`, `4 December 2026`, month names CZ/EN/DE/PL) and
      requirement IDs in the content must occur in the corpus (RFP, materials, KB documents and projects, experts,
@@ -67,6 +67,34 @@ Verified against the code on 2026-11-13 (DR-02 / DR-10 and DR-05 / DR-08 merged 
    model); tasks per section and person. With a compliance matrix: event `<title> · requirement coverage …` and, for
    the matrix holder, `· 38/41 requirements answered` in the section's agent note.
 
+## Questions (closed form, W3)
+
+The expert is asked only what only they know, one fact or decision per question, in a form answerable with one click
+([`QuestionForms`](../../src/NoClue.Api/Agents/QuestionForms.cs), shared by the drafter and the answer reviewer):
+
+- **Kinds:** `confirm` (the AI's `suggestion`, "yes" = the suggestion), `choice` (2–5 `options`, optional suggested
+  option), `number` (value with `unit`, optional suggested value), `upload` (the answer is a document: price sheet,
+  estimate, CV, certificate), `text` only when nothing else fits. The prompt prefers closed forms.
+- **Validation** (deterministic, on every submit): unknown kind → text; choice with < 2 options → text, > 5 → first 5;
+  a choice suggestion must be one of the options; a number suggestion must contain a digit; a suggestion that contains
+  a figure, date or requirement ID (detected by `FactCheck`) needs a `suggestionSource` that passes
+  `GroundingCheck.CheckSource` (verbatim quote, existing KB ref, never a winning section) **and** whose text contains
+  that figure; otherwise the suggestion is dropped, never invented; `confirm` left without a suggestion → text.
+  Changes and drops go to the trace (`… · question suggestion dropped, no source for its figure: …`, `… · question
+  form: …`) and ride along in a correction round that other errors trigger; they never force a round by themselves.
+- **Points** (engine, not the model): share of the checklist weight of the item the question closes (what readiness
+  gains) × (1 + weight of the evaluation criteria the outline maps to this section / 100) + 10 per MUST requirement of
+  the brief named in the question or suggestion (max 20), capped at 100; no item → only the MUST part.
+- **Noise limit:** duplicates (same item or none, ≥ 60 % of the words the same) are merged, keeping the higher points /
+  closed form; at most 5 open questions per section from one draft, ordered by points (missing items first on a tie).
+  So a section with more missing items than 5 leaves some without a question: they stay `missing`, are listed under
+  "Missing:" in the owner's task, and the trace event `… · questions: 5 (confirm 2, choice 1, …) · points … · 1 left
+  for later: …` names them; the next re-draft asks again.
+- **Answers:** the route is unchanged. A bare "yes" to a confirm question states the suggestion (`QuestionForms.Statement`;
+  quotable as the expert's answer); `uploaded: <file>` makes the reviewer read that section material (in the task, plus
+  `read_materials`) and cite it as `material`; a used upload answer whose file is not among the section's materials is
+  turned into `insufficient`.
+
 ## Winning sections (examples)
 
 KB documents of type `winning-section` (fields `sectionKey`, `language`, `whyWon`) are sections of proposals we won.
@@ -85,7 +113,10 @@ delivery approach), added on startup to a database that has no winning sections 
 
 - **Answer review:** [`AnswerReviewer`](../../src/NoClue.Api/Agents/AnswerReviewer.cs) — debounced per section,
   verdict per answer (used / insufficient / conflict), follow-ups, one proposed patch (origin `answers`); expert
-  quotes must be verbatim; "don't know" never sources an item. Gets the RFP brief.
+  quotes must be verbatim; "don't know" never sources an item. Gets the RFP brief and each question's form (confirm /
+  choice / number / upload, see *Questions*). A partial answer is `used` for what it gives, with a follow-up for the
+  rest only. Follow-ups carry a closed form (`followUpForm`, same validation and points) and are not asked when an open
+  question already asks the same.
 - **Workspace assistant:** [`SectionAssistant`](../../src/NoClue.Api/Agents/SectionAssistant.cs) — chat, proposes
   patches; nothing is applied without `POST /patches/{id}/accept`. Gets the RFP brief.
 - **Figure check of proposed changes** ([`PatchFigures`](../../src/NoClue.Api/Agents/FigureSources.cs)): the

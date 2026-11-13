@@ -9,12 +9,17 @@ public sealed record DraftResult(string Content, List<SectionItem> Items, List<S
 {
     /// <summary>Requirement coverage of the compliance matrix in this section (DR-02); null when the section has none.</summary>
     public ComplianceCheck.Summary? Coverage { get; init; }
+    /// <summary>Question forms (W3): what the engine changed, suggestions dropped for lacking a source, merged and left-out questions.</summary>
+    public List<string> QuestionNotes { get; init; } = [];
+    public List<string> DroppedSuggestions { get; init; } = [];
+    public int MergedQuestions { get; init; }
+    public List<SectionQuestion> LeftOutQuestions { get; init; } = [];
 }
 
 /// <summary>Drafter profile: drafts one section and rates its checklist. Terminal tool: submit_section.</summary>
 public sealed class SectionDrafter(AgentLoop loop, EventWriter events)
 {
-    public const string SystemPrompt = """
+    public static readonly string SystemPrompt = """
 You are the NoClue drafting agent of a bid team. You draft ONE section of a proposal that answers a customer RFP,
 and you rate every checklist item of that section honestly.
 
@@ -37,9 +42,10 @@ Ground rules
 - Content: markdown for the body of this section only (no top-level title, the app adds it), in the language of the RFP
   as stated in the task (not the language of people's names). Proposal tone, concise, structured with short headings or bullets. Where information is missing,
   write a visible placeholder like **[TBD: what is needed]** instead of guessing.
-- Questions are for our internal expert, in the language of the RFP, short and answerable. Ask them for missing items
-  (required) and for drafted items where one fact would make them sourced. Do not ask to "confirm" sourced items; the
-  expert approves those in the app. Typically 1-5 questions per section.
+- Questions are for our internal expert, in the language of the RFP, short and answerable, one fact or decision each.
+  Ask them for missing items (required) and for drafted items where one fact would make them sourced. Do not ask to
+  "confirm" sourced items; the expert approves those in the app. At most 5 per section, the most important first.
+  Prefer closed forms (see "Question form" below).
 - Never state a readiness percentage.
 - Figures in the content: every number, amount, percentage, date and requirement ID must come from a source (RFP,
   knowledge base, materials, expert answers, the sections this one builds on). The engine checks this deterministically.
@@ -59,12 +65,13 @@ Decision items (listed in the task) are positions Ardelin takes (prices, legal s
 an RFP quote alone only proves what the client asks, so such an item is "sourced" only with a kb_document / kb_project,
 material or expert source; otherwise rate it "drafted" and ask the expert for the decision.
 
+%QUESTION_FORM%
 Work plan: read the RFP passages relevant to this section (read_rfp), search the knowledge base (search_knowledge) for what
 the checklist needs, use get_section for sections this one builds on, then call submit_section once with all checklist items,
 the content and the questions. Be efficient: a handful of targeted tool calls, not dozens.
-""";
+""".Replace("%QUESTION_FORM%", QuestionForms.PromptRules);
 
-    private const string SubmitSchema = """
+    private static readonly string SubmitSchema = """
 {"type":"object","properties":{
  "items":{"type":"array","description":"Every checklist key exactly once.","items":{"type":"object","properties":{
    "key":{"type":"string"},
@@ -76,8 +83,9 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
      "quote":{"type":"string","description":"Verbatim excerpt (required for rfp and material)"}},"required":["kind","ref"]}}},
    "required":["key","state","note"]}},
  "content":{"type":"string","description":"Markdown body of the section."},
- "questions":{"type":"array","items":{"type":"object","properties":{
-   "text":{"type":"string"},"itemKey":{"type":"string","description":"checklist key the answer fills"}},"required":["text"]}},
+ "questions":{"type":"array","description":"At most 5, most important first, one fact each.","items":{"type":"object","properties":{
+   "text":{"type":"string"},"itemKey":{"type":"string","description":"checklist key the answer fills"},
+   %QUESTION_FORM%},"required":["text","kind"]}},
  "derivedFigures":{"type":"array","description":"Figures in the content you calculated from source numbers.","items":{"type":"object","properties":{
    "value":{"type":"string","description":"the figure as it appears in the content, e.g. 1350000"},
    "expression":{"type":"string","description":"arithmetic over plain source numbers, e.g. 450000 + 520000 + 380000 or 12500 * 24"}},"required":["value","expression"]}},
@@ -87,7 +95,7 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
      "kind":{"type":"string","enum":["material","kb_document","kb_project","expert"]},
      "ref":{"type":"string"},"quote":{"type":"string","description":"verbatim (required for material and expert)"}},"required":["kind","ref"]}}},"required":["id","sources"]}}},
  "required":["items","content","questions"]}
-""";
+""".Replace("%QUESTION_FORM%", QuestionForms.FormProperties);
 
     public sealed class DraftInput
     {
@@ -122,6 +130,8 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         if (input.IncludeExpertInput)
         {
             expertTexts.AddRange(s.Questions.Where(q => q.Status == "answered" && !string.IsNullOrWhiteSpace(q.Answer)).Select(q => q.Answer!));
+            // a bare "yes" to a confirm question states the suggestion
+            expertTexts.AddRange(s.Questions.Where(q => q.Status == "answered" && q.Answer is not null && QuestionForms.Statement(q) != q.Answer).Select(QuestionForms.Statement));
             expertTexts.AddRange(s.Items.SelectMany(i => i.Sources).Where(x => x.Kind == "expert" && x.Quote is not null).Select(x => x.Quote!));
         }
 
@@ -146,6 +156,7 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         var language = DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)));
         var corpus = FactCorpus(input, expertTexts);
         var brief = RfpBrief.FromJson(ctx.Project.RfpBrief);
+        var criteriaWeight = QuestionForms.CriteriaWeight(ctx.Project, s.Id, brief);
         // Evidence for "Full" on MUST rows: expert sources must quote an answer verbatim (a bare expert id confirms nothing).
         var evidenceCheck = new GroundingCheck(ctx, expertTexts, s.Id, expertQuoteRequired: true);
         string? firstSubmit = null;   // what the coverage check sent back on the first submit (shown in the coverage event)
@@ -162,7 +173,8 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
             OnTerminal = (args, attempt) =>
             {
                 var check = new GroundingCheck(ctx, expertTexts, s.Id, input.Playbook?.DecisionItems);
-                var r = Normalize(args, cfg, check);
+                var forms = new QuestionForms.Reader(ctx, new GroundingCheck(ctx, expertTexts, s.Id), KnownDates(ctx));
+                var r = Normalize(args, cfg, check, forms, brief, criteriaWeight);
 
                 // Requirement coverage of the compliance matrix (DR-02): missing rows, "Full" on MUST rows without evidence.
                 var compliance = ComplianceCheck.Applies(brief) ? new ComplianceCheck(brief!, input.OwnsComplianceMatrix, statusApproved) : null;
@@ -179,7 +191,8 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
                     check.Errors.Add($"figures in content without a source: {FactCheck.Describe(unsourced)}. Cite where they come from, " +
                                      "declare calculations in derivedFigures, or replace them with **[TBD: ...]** and ask the expert");
 
-                if (check.Errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", check.Errors.Select(e => "- " + e)));
+                if (check.Errors.Count > 0 && attempt == 1)   // question-form notes ride along; they never force a round by themselves
+                    return Task.FromResult<string?>(string.Join("\n", check.Errors.Concat(forms.Dropped.Concat(forms.Notes).Select(n => "question form: " + n)).Select(e => "- " + e)));
                 ComplianceCheck.Summary? coverage = null;
                 if (compliance is not null && (compliance.HasMatrix || input.OwnsComplianceMatrix))
                 {
@@ -204,7 +217,24 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         var messages = new List<LlmMessage> { new("system", SystemPrompt), new("user", BuildTask(input, sectionMaterials, examples, language)) };
         var run = await loop.RunAsync(profile, messages, s.ProjectId, s.Id, s.Title, ct);
         if (!run.Finished || result is null) throw new InvalidOperationException($"Drafter did not submit the section within {profile.MaxTurns} turns.");
+        await QuestionEventAsync(s, result);
         return result with { Turns = run.Turns };
+    }
+
+    /// <summary>Trace of the question forms: kinds, merged / left-out questions, dropped suggestions.</summary>
+    private async Task QuestionEventAsync(Section s, DraftResult r)
+    {
+        var parts = new List<string> { $"{r.Questions.Count} question{(r.Questions.Count == 1 ? "" : "s")} ({QuestionForms.Describe(r.Questions)})" };
+        if (r.Questions.Count > 0) parts.Add("points " + string.Join(" / ", r.Questions.Select(q => q.Points)));
+        if (r.MergedQuestions > 0) parts.Add($"{r.MergedQuestions} duplicate{(r.MergedQuestions == 1 ? "" : "s")} merged");
+        if (r.LeftOutQuestions.Count > 0)
+            parts.Add($"{r.LeftOutQuestions.Count} left for later (max {QuestionForms.MaxOpenPerDraft} per draft): " +
+                      string.Join("; ", r.LeftOutQuestions.Select(q => $"\"{EventWriter.Trim(q.Text, 60)}\" ({q.Points})")));
+        await events.WriteAsync(s.ProjectId, s.Id, "info", $"{s.Title} · questions: {string.Join(" · ", parts)}");
+        if (r.DroppedSuggestions.Count > 0)
+            await events.WriteAsync(s.ProjectId, s.Id, "info", $"{s.Title} · question suggestion dropped, no source for its figure: {EventWriter.Trim(string.Join("; ", r.DroppedSuggestions), 600)}");
+        if (r.QuestionNotes.Count > 0)
+            await events.WriteAsync(s.ProjectId, s.Id, "info", $"{s.Title} · question form: {EventWriter.Trim(string.Join("; ", r.QuestionNotes), 600)}");
     }
 
     /// <summary>Texts whose figures count as sourced for this section.</summary>
@@ -259,7 +289,7 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
             .Take(max).Select(x => x.p).ToList();
     }
 
-    private static DraftResult Normalize(JsonElement args, SectionConfig cfg, GroundingCheck check)
+    private static DraftResult Normalize(JsonElement args, SectionConfig cfg, GroundingCheck check, QuestionForms.Reader forms, RfpBrief? brief, double criteriaWeight)
     {
         var byKey = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
         if (args.TryGetProperty("items", out var arr) && arr.ValueKind == JsonValueKind.Array)
@@ -294,7 +324,9 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
                 if (string.IsNullOrWhiteSpace(text)) continue;
                 var ik = AgentLoop.Str(q, "itemKey");
                 var match = cfg.Checklist.FirstOrDefault(c => c.Key.Equals(ik, StringComparison.OrdinalIgnoreCase))?.Key;
-                questions.Add(new SectionQuestion { Text = text.Trim(), ItemKey = match });
+                var question = new SectionQuestion { Text = text.Trim(), ItemKey = match };
+                if (q.ValueKind == JsonValueKind.Object) forms.Apply(q, question);
+                questions.Add(question);
             }
         foreach (var m in items.Where(i => i.State == ItemState.Missing && questions.All(q => q.ItemKey != i.Key)))
         {
@@ -302,9 +334,16 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
             questions.Add(new SectionQuestion { Text = $"Please provide: {m.Text}", ItemKey = m.Key });
         }
 
+        // Points by the engine (item weight, criteria, MUST requirements); duplicates merged; at most 5, most important first.
+        foreach (var q in questions) q.Points = QuestionForms.Points(q, items, brief, criteriaWeight);
+        var (kept, merged, leftOut) = QuestionForms.Limit(questions, items);
+
         var content = AgentLoop.Str(args, "content");
         if (string.IsNullOrWhiteSpace(content)) check.Errors.Add("content is empty; write at least a skeleton with [TBD] placeholders");
-        return new DraftResult(content.Trim(), items, questions, 0, []);
+        return new DraftResult(content.Trim(), items, kept, 0, [])
+        {
+            QuestionNotes = forms.Notes, DroppedSuggestions = forms.Dropped, MergedQuestions = merged.Count, LeftOutQuestions = leftOut,
+        };
     }
 
     /// <summary>Crude but deterministic: Czech / Slovak / German / Polish diacritics, otherwise English.</summary>
@@ -397,7 +436,9 @@ Checklist items, sources, placeholders and questions work as usual; keep [TBD: .
             {
                 sb.AppendLine();
                 sb.AppendLine("Answers from our expert (cite as kind \"expert\", ref \"expert:<name>\", quote the answer verbatim):");
-                foreach (var q in answered) sb.AppendLine($"- Q: {q.Text}\n  A: {q.Answer}");
+                foreach (var q in answered)
+                    sb.AppendLine($"- Q: {q.Text}{(q.Kind == QuestionKind.Text ? "" : $" [{QuestionForms.FormLine(q)}]")}\n  A: {q.Answer}" +
+                                  (QuestionForms.Statement(q) != q.Answer ? $" (confirms: {QuestionForms.Statement(q)})" : ""));
             }
             var approved = s.Items.Where(i => i.State == ItemState.Approved).ToList();
             if (approved.Count > 0) sb.AppendLine("Items approved by the expert (keep their meaning): " + string.Join(", ", approved.Select(i => i.Key)));

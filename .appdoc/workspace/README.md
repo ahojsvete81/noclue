@@ -140,6 +140,14 @@ Answering stays `POST /sections/{id}/questions/{qid}/answer { answer, author }`:
 choice = the chosen option (or free text for "other"), number = the value with unit, upload = the UI first uploads the
 file to `/sections/{id}/files` and answers `"uploaded: <file name>"`. The answer reviewer handles all of them.
 
+**State: implemented (W3, 2026-11-13).** Fields as above on `SectionQuestion` (JSON column `Sections.Questions`, so no
+schema change; old rows read as `text` / 0 points). Produced by the drafter and by the answer reviewer's follow-ups
+(`followUpForm`); the assistant creates no questions and only sees the forms. Validation, points, duplicate merge and
+the cap of 5 open questions per draft are deterministic in
+[`QuestionForms`](../../src/NoClue.Api/Agents/QuestionForms.cs); details in
+[drafting → Questions](../drafting/README.md#questions-closed-form-w3). Extras beyond the contract: a bare "yes" also
+confirms a `confirm` suggestion; `points` is 0–100.
+
 ### W4 — UI
 
 Follows the canvas: header (title, owner, stepper Brief → Draft → Fill gaps → Score → Approve, AI score, expert

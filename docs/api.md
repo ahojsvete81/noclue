@@ -124,7 +124,8 @@ waiting for acceptance"). All pending answers of a section are coalesced into on
 trigger one more run. Drafting also sets `agentState` (`queued` "Waiting to be drafted" → `working` → `idle`).
 
 Per reviewed answer (`SectionQuestion`): `agentVerdict` `used` | `insufficient` | `conflict`, `agentNote` (one sentence for
-the user: what the agent did and why), `patchId` (for `used`). For `insufficient` / `conflict` the agent adds a
+the user: what the agent did and why), `patchId` (for `used`). For `insufficient` / `conflict` (and for the open rest of a
+partial `used` answer) the agent adds a
 **follow-up question** right away: `followUpOf` = original question id, same `itemKey`, `assigneeExpertId` = the expert who
 answered (by `answeredBy` name, else the original assignee); that person's "Answer N questions in …" task is (re)opened.
 
@@ -133,6 +134,30 @@ Content / item changes come as **one** `SectionPatch` with `origin = answers`, `
 `{ kind: "expert", ref: "expert:<name>", quote: <verbatim part of the answer> }`. An older still-`proposed` `answers` patch
 of the section becomes `superseded`. "I don't know" / "no" answers never make an item `sourced`. When an answer affects
 another section the trace gets an `info` event "Affects <section title>: <note>".
+
+### Closed-form questions (W3)
+
+`SectionQuestion` also carries how the expert answers (old rows read as `text`, 0 points):
+
+```ts
+kind: 'text' | 'confirm' | 'choice' | 'number' | 'upload',   // default 'text'
+options: string[],               // choice: 2–5 options; [] otherwise
+suggestion: string | null,       // AI's proposed answer (confirm: always; choice: one of the options; number: the value)
+suggestionSource: SourceRef | null,   // a suggestion with a figure, date or requirement ID has one that contains it
+unit: string | null,             // number: "%", "EUR / month", "MD"
+points: number                   // impact, engine-computed (0–100); show the top 3 first
+```
+
+Engine rules: `confirm` only with a suggestion (else asked as `text`); `choice` needs 2–5 options; a suggestion whose
+figure is not in its (verbatim / existing) source is dropped (trace event "question suggestion dropped …"), never
+invented. `points` = share of the checklist weight of the item the question closes × (1 + weight of the evaluation
+criteria the outline maps to the section / 100) + 10 per MUST requirement of the brief the question names (max 20),
+capped at 100. One draft gives at most 5 open questions per section, ordered by points; duplicates (same item, ≥ 60 %
+same words) are merged; the rest is listed in the trace and the owner's task ("Missing: …"). Answering is unchanged:
+confirm = the suggestion text (a bare "yes" also confirms it), choice = the option (or free text), number = value with
+unit, upload = first `POST /sections/{id}/files`, then answer `"uploaded: <file name>"` — the reviewer reads that section
+material and may cite it as `material`. Reviewer follow-ups get a closed form as well, the same points rule, and are not
+asked when an open question already asks the same; a partial answer is `used` for what it gives with a follow-up for the rest.
 
 New fields: `Section.agentState | agentNote | agentUpdatedAt`; `SectionQuestion.answeredBy | answeredAt | agentVerdict |
 agentNote | patchId | followUpOf` (plus `assigneeExpertId | assigneeReason` from playbook routing);
