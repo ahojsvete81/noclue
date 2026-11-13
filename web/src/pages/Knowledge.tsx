@@ -417,17 +417,21 @@ function DocumentsTab() {
             const expired = d.validUntil ? new Date(d.validUntil) < new Date() : false
             return (
               <tr key={d.id} className="cursor-pointer transition hover:bg-sunken/60" onClick={() => setEdit(d)}>
-                <td className="max-w-[380px] px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <Icon name="file" className="text-faint" />
-                    <span className="font-medium">{d.title}</span>
+                <td className="w-[38%] min-w-[280px] max-w-[440px] px-4 py-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-sunken text-faint ring-1 ring-line">
+                      <Icon name="file" className="size-3.5" />
+                    </div>
+                    <div className="min-w-0 max-w-[400px]">
+                      <div className="truncate font-medium">{d.title}</div>
+                      <div className="truncate text-[12px] text-muted">{d.content.replace(/^#+\s*/gm, '').slice(0, 160)}</div>
+                    </div>
                   </div>
-                  <div className="line-clamp-1 pl-6 text-[12px] text-muted">{d.content.slice(0, 160)}</div>
                 </td>
-                <td className="px-4 py-2.5">
-                  <Mono className="text-[12px]">{d.type}</Mono>
+                <td className="whitespace-nowrap px-4 py-3">
+                  <Mono className="text-[12px] text-muted">{d.type}</Mono>
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
                     {d.tags.map((t) => (
                       <span key={t} className="rounded bg-sunken px-1.5 py-0.5 text-[11px] text-muted ring-1 ring-line">
@@ -436,9 +440,9 @@ function DocumentsTab() {
                     ))}
                   </div>
                 </td>
-                <td className="px-4 py-2.5 text-muted">{d.owner}</td>
-                <td className={cx('px-4 py-2.5', expired ? 'text-red' : 'text-muted')}>{d.validUntil ? formatDate(d.validUntil) : '—'}</td>
-                <td className="px-4 py-2.5">
+                <td className="px-4 py-3 text-muted">{d.owner}</td>
+                <td className={cx('whitespace-nowrap px-4 py-3', expired ? 'text-red' : 'text-muted')}>{d.validUntil ? formatDate(d.validUntil) : '—'}</td>
+                <td className="px-4 py-3">
                   {expired ? <Chip tone="red">Expired</Chip> : d.approved ? <Chip tone="teal">Approved</Chip> : <Chip tone="amber">Draft</Chip>}
                 </td>
               </tr>

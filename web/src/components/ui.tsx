@@ -36,9 +36,11 @@ const paths: Record<string, ReactNode> = {
   chevron: <path d="m9 6 6 6-6 6" />,
 }
 
-export function Icon({ name, className = 'size-4', strokeWidth = 1.8 }: { name: keyof typeof paths | string; className?: string; strokeWidth?: number }) {
+export function Icon({ name, className = '', strokeWidth = 1.8 }: { name: keyof typeof paths | string; className?: string; strokeWidth?: number }) {
+  // keep the default size when the caller only passes colour/spacing classes, otherwise the svg fills its container
+  const sized = /(^|\s|:)(size|w|h)-/.test(className)
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={cx('shrink-0', className)} aria-hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={cx('shrink-0', !sized && 'size-4', className)} aria-hidden>
       {paths[name] ?? paths.info}
     </svg>
   )

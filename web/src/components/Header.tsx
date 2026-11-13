@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { cx } from '../lib'
 import { BID_OWNER, usePersona } from '../persona'
-import { NoClueLogo } from './NoClueLogo'
+import { ArdelinLogo } from './ArdelinLogo'
 import { Avatar, Icon } from './ui'
 
 const nav = [
@@ -17,9 +17,9 @@ export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 sm:gap-6 px-4 sm:px-6">
-        <NavLink to="/" className="flex items-center gap-2.5">
-          <NoClueLogo variant="mark" className="size-10" />
-          <span className="text-[17px] font-semibold tracking-[-0.02em]">
+        <NavLink to="/" className="flex items-center gap-4" aria-label="NoClue by Ardelin">
+          <ArdelinLogo variant="inline" className="h-[15px] w-auto" />
+          <span className="hidden border-l border-line pl-4 text-[17px] leading-5 font-semibold tracking-[-0.02em] sm:inline">
             No<span className="text-amber">Clue</span>
           </span>
         </NavLink>

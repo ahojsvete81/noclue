@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Project } from '../api/types'
-import { NoClueLogo } from '../components/NoClueLogo'
+import { ArdelinLogo } from '../components/ArdelinLogo'
 import { Button, Card, CardHeader, Empty, ErrorBox, Field, Icon, inputCls, Mono, ProjectStatusChip, Skeleton } from '../components/ui'
 import { cx, daysLeft, formatDate, relTime } from '../lib'
 import { usePersona } from '../persona'
@@ -33,7 +33,7 @@ export default function Projects() {
           </div>
         ) : projects.length === 0 && !q.error ? (
           <Card>
-            <Empty art={<NoClueLogo className="mb-2 size-36" />} title="No proposals yet">
+            <Empty art={<ArdelinLogo className="mb-2 w-52" />} title="No proposals yet">
               Create the first project on the right. You will then upload the customer RFP and start the analysis.
             </Empty>
           </Card>

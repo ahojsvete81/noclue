@@ -268,31 +268,20 @@ body {
 /* playbook bodies contain long markdown skeletons in code fences */
 .md pre code { white-space: pre-wrap; word-break: break-word; }
 
-/* ---------- NoClue logo (components/NoClueLogo.tsx, same as public/noclue-logo.svg) ---------- */
-.nc-anim .nc-bulb, .nc-anim .nc-eye, .nc-anim .nc-q, .nc-anim .nc-bubble, .nc-anim .nc-rays { transform-box: fill-box; }
-.nc-glow, .nc-shine, .nc-rays { opacity: 0; }
-.nc-anim .nc-bulb { transform-origin: 50% 100%; animation: nc-tilt 6s ease-in-out infinite; }
-.nc-anim .nc-look { animation: nc-look 6s ease-in-out infinite; }
-.nc-anim .nc-eye { transform-origin: center; animation: nc-blink 6s infinite; }
-.nc-anim .nc-bubble { animation: nc-float 3s ease-in-out infinite; }
-.nc-anim .nc-q { transform-origin: 50% 85%; animation: nc-wiggle 1.5s ease-in-out infinite; }
-.nc-anim .nc-dot1 { animation: nc-dot 3s ease-in-out infinite; }
-.nc-anim .nc-dot2 { animation: nc-dot 3s ease-in-out 0.25s infinite; }
-.nc-anim .nc-glow, .nc-anim .nc-shine { animation: nc-aha 6s ease-in-out infinite; }
-.nc-anim .nc-rays { transform-origin: 100% 100%; animation: nc-rays 6s ease-out infinite; }
-@keyframes nc-tilt { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-4deg) } 55% { transform: rotate(1.5deg) } 75% { transform: rotate(-1.5deg) } }
-@keyframes nc-look { 0%, 15%, 50%, 100% { transform: translate(0, 0) } 22%, 42% { transform: translate(1.6px, -1.6px) } }
-@keyframes nc-blink { 0%, 8%, 12%, 84%, 88%, 100% { transform: scaleY(1) } 10%, 86% { transform: scaleY(0.12) } }
-@keyframes nc-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-2.5px) } }
-@keyframes nc-wiggle { 0%, 100% { transform: rotate(-9deg) } 50% { transform: rotate(9deg) } }
-@keyframes nc-dot { 0%, 100% { opacity: 0.35 } 40% { opacity: 1 } }
-/* the "aha" moment: lights up, flickers, then goes dark again — no clue after all */
-@keyframes nc-aha { 0%, 54% { opacity: 0 } 57% { opacity: 0.9 } 59% { opacity: 0.15 } 61%, 74% { opacity: 1 } 88%, 100% { opacity: 0 } }
-@keyframes nc-aha-soft { 0%, 50% { opacity: 0 } 62%, 74% { opacity: 1 } 90%, 100% { opacity: 0 } }
-@keyframes nc-rays { 0%, 60% { opacity: 0; transform: scale(0.6) } 64% { opacity: 1; transform: scale(1) } 76% { opacity: 1 } 86%, 100% { opacity: 0; transform: scale(1.1) } }
+/* ---------- Ardelin logo (components/ArdelinLogo.tsx) ---------- */
+.ar-logo { color: var(--fg); overflow: visible; }
+.ar-anim .ar-mark, .ar-anim .ar-letter { transform-box: fill-box; }
+.ar-anim .ar-mark { transform-origin: 50% 60%; animation: ar-pop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both, ar-float 6s ease-in-out 1s infinite; }
+.ar-anim .ar-letter { animation: ar-rise 0.6s ease-out both; animation-delay: calc(0.3s + var(--i) * 0.07s); }
+.ar-anim .ar-sheen { animation: ar-sheen 7s ease-in-out 1.6s infinite; }
+@keyframes ar-pop { from { opacity: 0; transform: scale(0.7) rotate(-8deg) } to { opacity: 1; transform: scale(1) rotate(0) } }
+@keyframes ar-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-1.6px) } }
+@keyframes ar-rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: translateY(0) } }
+/* a soft glint sweeps across the spark, then rests for most of the cycle */
+@keyframes ar-sheen { 0%, 60% { transform: translateX(-20px) } 80%, 100% { transform: translateX(125px) } }
 @media (prefers-reduced-motion: reduce) {
-  .nc-anim .nc-glow, .nc-anim .nc-shine { animation-name: nc-aha-soft; }
-  .nc-anim .nc-q { animation-duration: 3s; }
+  .ar-anim .ar-mark, .ar-anim .ar-letter { animation: none; }
+  .ar-anim .ar-sheen { display: none; }
 }
 
 /* "Used in proposed change #N" → flash the patch card */
