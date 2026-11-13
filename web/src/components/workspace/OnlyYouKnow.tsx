@@ -115,7 +115,8 @@ function sourceLabel(s: SourceRef | null | undefined) {
   return `${kind[s.kind] ?? s.kind}${ref && !/^\d+$/.test(ref) ? ` · ${ref}` : ''}`
 }
 
-function QuestionForm({ q, n, d, src, onChanged, assignee }: { q: SectionQuestion; n: number; d: SectionDetail; src: WorkspaceSource; onChanged: () => Promise<void>; assignee?: string }) {
+/** One open question in its closed form (confirm / choice / number / upload / text); also used in the text's action popover. */
+export function QuestionForm({ q, n, d, src, onChanged, assignee, onAnswered }: { q: SectionQuestion; n?: number; d: SectionDetail; src: WorkspaceSource; onChanged: () => Promise<void>; assignee?: string; onAnswered?: () => void }) {
   const { persona } = usePersona()
   const options = q.options ?? []
   const kind = q.kind === 'confirm' && !q.suggestion ? 'text' : q.kind === 'choice' && options.length === 0 ? 'text' : (q.kind ?? 'text')
@@ -130,7 +131,10 @@ function QuestionForm({ q, n, d, src, onChanged, assignee }: { q: SectionQuestio
       if (a.file) await src.upload(d.section.id, a.file, persona.name)
       return src.answer(d.section.id, q.id, a.text, persona.name)
     },
-    onSuccess: onChanged,
+    onSuccess: async () => {
+      await onChanged()
+      onAnswered?.()
+    },
   })
   const send = (text: string) => text.trim() && !answer.isPending && answer.mutate({ text: text.trim() })
   const numberAnswer = () => (value.trim() ? `${value.trim()}${q.unit ? ` ${q.unit}` : ''}` : '')
@@ -138,7 +142,7 @@ function QuestionForm({ q, n, d, src, onChanged, assignee }: { q: SectionQuestio
   return (
     <div id={`oq-${q.id}`} className="scroll-mt-24 space-y-2 rounded-lg">
       <div className="flex items-start gap-2">
-        <QNum n={n} />
+        {n != null && <QNum n={n} />}
         <div className="min-w-0 flex-1">
           <div className="text-[13.5px] font-semibold leading-5">{q.text}</div>
           {(item || assignee) && (
@@ -154,7 +158,7 @@ function QuestionForm({ q, n, d, src, onChanged, assignee }: { q: SectionQuestio
         </div>
       </div>
 
-      <div className="pl-6">
+      <div className={n != null ? 'pl-6' : ''}>
         {kind === 'confirm' ? (
           <form
             className="flex flex-wrap items-center gap-2"
@@ -254,12 +258,14 @@ function QuestionForm({ q, n, d, src, onChanged, assignee }: { q: SectionQuestio
           </form>
         )}
         {q.suggestion && kind !== 'text' && kind !== 'upload' && (
-          <div className="mt-1.5 flex items-center gap-1 text-[12px] text-violet">
-            <Icon name="sparkle" className="size-3" />
-            AI suggestion{src_ ? ` from ${src_}` : ''}
+          <div className="mt-1.5 min-w-0 text-[12px] text-violet">
+            <span className="inline-flex items-center gap-1">
+              <Icon name="sparkle" className="size-3 shrink-0" />
+              AI suggestion{src_ ? ` from ${src_}` : ''}
+            </span>
             {q.suggestionSource?.quote && (
-              <span className="truncate text-muted" title={q.suggestionSource.quote}>
-                · “{q.suggestionSource.quote}”
+              <span className="block truncate text-muted" title={q.suggestionSource.quote}>
+                “{q.suggestionSource.quote}”
               </span>
             )}
           </div>

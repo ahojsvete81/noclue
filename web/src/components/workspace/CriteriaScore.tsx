@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { JudgeFinding } from '../../api/score'
 import type { CriterionView } from '../../api/workspace'
 import { cx, errorText } from '../../lib'
 import { Card, Icon, Spinner } from '../ui'
@@ -11,6 +12,8 @@ export function CriteriaScore({
   busy,
   error,
   editable,
+  findings = [],
+  anchored = new Set<number>(),
 }: {
   criteria: CriterionView[]
   scores: Record<string, number>
@@ -18,8 +21,12 @@ export function CriteriaScore({
   busy: string | null
   error: unknown
   editable: boolean
+  /** the AI judge's findings (W5); those not anchored in the text are listed here */
+  findings?: JudgeFinding[]
+  anchored?: Set<number>
 }) {
   const [open, setOpen] = useState<string | null>(null)
+  const loose = findings.filter((_, i) => !anchored.has(i))
   if (criteria.length === 0) return null
   return (
     <Card className="px-4 py-3.5">
@@ -31,7 +38,7 @@ export function CriteriaScore({
               <span className="text-violet">●</span> AI{' '}
             </>
           ) : (
-            <span className="text-faint">AI judge soon · </span>
+            <span className="text-faint">AI not scored yet · </span>
           )}
           <span className="ml-1.5 text-teal">◆</span> you{editable ? ' — click to score, again to clear' : ''}
         </span>
@@ -101,6 +108,19 @@ export function CriteriaScore({
           )
         })}
       </div>
+      {loose.length > 0 && (
+        <div className="mt-3 border-t border-line pt-2.5">
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted">Where we lose points · not tied to a passage</div>
+          <ul className="space-y-1 text-[12.5px]">
+            {loose.map((f, i) => (
+              <li key={i} className="flex gap-1.5">
+                <span className={f.kind === 'compliance' || f.kind === 'missing-fact' ? 'text-red' : 'text-amber'}>−</span>
+                <span className="min-w-0 text-fg/85">{f.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {!!error && <div className="mt-2 text-[12.5px] text-red">{errorText(error)}</div>}
     </Card>
   )

@@ -251,5 +251,15 @@ export function createFixtureSource(id: number): WorkspaceSource {
       detail.section.status = 'approved'
       return delay(detail.section)
     },
+    // W5 / W6 are not in the fixture: the text renders without annotations and the AI score / improve are hidden
+    annotations: () => delay(null),
+    score: () => delay(null),
+    rescore: async () => {
+      throw new Error('Not in the dev fixture.')
+    },
+    improveRounds: () => delay([]),
+    improve: async () => {
+      throw new Error('Not in the dev fixture.')
+    },
   }
 }

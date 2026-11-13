@@ -143,6 +143,95 @@ export interface ChangesView {
   scoreTrend: { at: string; score: number }[]
 }
 
+// ---------- W6: annotated section (GET /sections/{id}/annotations) ----------
+
+export type ParagraphState = 'ok' | 'partial' | 'problem' | 'changed'
+export type SpanKind = 'tbd' | 'unsourced' | 'requirement' | 'finding' | 'changed'
+export type SpanSeverity = 'ok' | 'warn' | 'error' | 'ai' | 'info'
+
+export interface AnnotationSpan {
+  id: number
+  /** UTF-16 offsets into the paragraph's text */
+  start: number
+  end: number
+  kind: SpanKind | string
+  label: string
+  severity: SpanSeverity | string
+  detail: string | null
+  questionId: string | null
+  expectationKey: string | null
+  findingIndex: number | null
+}
+
+export interface ParagraphProposal {
+  patchId: number
+  origin: string
+  summary: string
+  change: 'changed' | 'removed' | string
+  after: string | null
+}
+
+export interface AnnotatedParagraph {
+  index: number
+  heading: string | null
+  kind: string
+  text: string
+  state: ParagraphState | string
+  reasons: string[]
+  spans: AnnotationSpan[]
+  expectationKeys: string[]
+  proposal: ParagraphProposal | null
+}
+
+export interface GhostBlock {
+  key: string
+  /** -1 = before the first paragraph */
+  afterParagraph: number
+  heading: string | null
+  kind: 'missing' | 'confirm' | 'decision' | 'proposed' | string
+  text: string
+  detail: string | null
+  origin: string
+  points: number
+  expectationKey: string | null
+  action: ExpectationAction | string | null
+  questionId: string | null
+  patchId: number | null
+}
+
+export interface OriginPoints {
+  origin: string
+  label: string
+  points: number
+  done: number
+  partial: number
+}
+
+export interface AnnotationSummary {
+  pointsDone: number
+  pointsPartial: number
+  pointsOpen: number
+  byOrigin: OriginPoints[]
+  gates: Gate[]
+  blocking: number
+  paragraphs: { ok: number; partial: number; problem: number; changed: number }
+  ghosts: number
+  placeholders: number
+  unsourcedFigures: number
+  findingsTotal: number
+  findingsAnchored: number
+  lastChange: { at: string; actorKind: ActorKind | string; actor: string; origin: string; why: string | null; version: number } | null
+  activity: { state: 'idle' | 'drafting' | 'queued' | 'working' | 'scoring' | 'improving' | string; note: string | null; since: string | null }
+}
+
+export interface AnnotationsView {
+  sectionId: number
+  version: number
+  paragraphs: AnnotatedParagraph[]
+  ghosts: GhostBlock[]
+  summary: AnnotationSummary
+}
+
 // ---------- W3: closed-form questions (optional fields on SectionQuestion, see types.ts) ----------
 
 export type QuestionKind = 'text' | 'confirm' | 'choice' | 'number' | 'upload'
@@ -285,6 +374,13 @@ export const workspaceApi = {
   visit: async (id: number, viewer: string): Promise<VisitResult | null> => {
     const r = await optional<VisitResult>(`/sections/${id}/visit`, 'POST', { viewer })
     return r ? { previousVisitAt: r.previousVisitAt ?? null } : r === null ? { previousVisitAt: null } : null
+  },
+
+  /** null when W6 is not deployed: the text renders without annotations. */
+  annotations: async (id: number): Promise<AnnotationsView | null> => {
+    const v = await optional<AnnotationsView>(`/sections/${id}/annotations`)
+    if (!v || typeof v !== 'object' || !Array.isArray(v.paragraphs)) return null
+    return { ...v, ghosts: arr(v.ghosts) }
   },
 
   /** null when W1 is not deployed. `since` omitted → the server uses the viewer's previous visit. */

@@ -75,15 +75,6 @@ function weighted(list: { w: number | null; v: number }[]) {
   return ws > 0 ? sum / ws : null
 }
 
-/** AI section score 0–100: the judge's latest section score, else the weighted criterion scores (1–5 → ×20). */
-export function aiTotal(criteria: CriterionView[], changes: ChangesView | null): number | null {
-  const t = changes?.scoreTrend ?? []
-  if (t.length) return Math.round(t[t.length - 1]!.score)
-  const scored = criteria.filter((c) => c.aiScore != null)
-  const m = weighted(scored.map((c) => ({ w: c.weightPct, v: c.aiScore! })))
-  return m == null ? null : Math.round(m * 20)
-}
-
 /** Score at the start of the period: the last point at or before `since`, else the first one. */
 export function trendBase(changes: ChangesView | null): number | null {
   const t = changes?.scoreTrend ?? []

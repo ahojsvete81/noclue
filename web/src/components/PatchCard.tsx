@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ItemUpdate, Section, SectionPatch } from '../api/types'
 import { cx, errorText, relTime } from '../lib'
 import { SourceList } from './Sources'
@@ -26,8 +26,11 @@ export function PatchCard({
   onReject,
   busy,
   error,
+  diff,
 }: {
   patch: SectionPatch
+  /** paragraph-level diff to show instead of the whole-text word diff (section workspace, tables stay tables) */
+  diff?: ReactNode
   section: Section
   onAccept: () => void
   onReject: () => void
@@ -127,7 +130,7 @@ export function PatchCard({
             (contentChanged ? (
               <div>
                 <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-faint">Text changes</div>
-                <WordDiff oldText={section.content} newText={patch.newContent} />
+                {diff ?? <WordDiff oldText={section.content} newText={patch.newContent} />}
               </div>
             ) : proposed ? (
               <div className="text-xs text-muted">Content unchanged.</div>

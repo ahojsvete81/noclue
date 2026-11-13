@@ -2,8 +2,9 @@
 
 Status: **in development** (F1, 2026-11-13). This file is the agreed design and API contract for the parallel work
 streams W1–W4; once they are merged it describes the current state. **W1 (history), W2 (expectations, gates,
-review), W3 (closed-form questions), W4 (UI) and W5 (AI score, Improve with AI) are implemented** (see the
-"as built" parts below). Follow-ups: [roadmap.md](roadmap.md).
+review), W3 (closed-form questions), W4 (UI), W5 (AI score, Improve with AI) and W6 (the annotated section editor:
+status panel, annotated text, mini-map, Improve with AI in the UI) are implemented** (see the "as built" parts below;
+where W6 changed the W4 page, the W6 part says so). Follow-ups: [roadmap.md](roadmap.md).
 
 Visual design: Design canvas "NoClue – Section workspace" (3 screens: expert works on a section · what changed since my
 last visit · attachment → facts → table).
@@ -34,6 +35,7 @@ last visit · attachment → facts → table).
 | W2 expectations, gates, review | `Data/Expectations.cs`, `Endpoints/WorkspaceEndpoints.cs` | `Entities.cs`, `NoClueDb.cs`, `Seed.cs`, `SectionEndpoints.cs` (approve) |
 | W3 closed-form questions | — | `Entities.cs` (`SectionQuestion`), `SectionDrafter.cs`, `AnswerReviewer.cs`, `SectionAssistant.cs`, playbooks if needed |
 | W4 workspace UI | `web/src/api/workspace.ts`, `web/src/components/workspace/**` | `web/src/pages/SectionWorkspace.tsx`, `web/src/api/types.ts` |
+| W6 annotated section editor | `Data/Annotations.cs`, `web/src/components/workspace/{StatusPanel,ImproveCard,ActionPopover,MarkdownDiff}.tsx`, `annotate.ts` | `WorkspaceEndpoints.cs` (route), `web/src/api/workspace.ts`, `web/src/pages/SectionWorkspace.tsx`, `ContentView.tsx`, `Header.tsx`, `OnlyYouKnow.tsx`, `CriteriaScore.tsx`, `Secondary.tsx`, `ChangesView.tsx`, `source.ts`, `fixture.ts`, `common.tsx`, `web/src/components/PatchCard.tsx` (optional `diff`) |
 | W5 AI score, Improve with AI | `Data/AiScores.cs`, `Agents/SectionScorer.cs`, `Agents/SectionImprover.cs`, `Endpoints/ScoreEndpoints.cs`, `web/src/api/score.ts` | `NoClueDb.cs`, `Seed.cs`, `AnalysisRunner.cs` (score after the analysis), `SectionEndpoints.cs` (accept → re-score), `SectionHistory.cs` (score events, `scoreTrend`, origin `improve`), `Expectations.cs` + `WorkspaceEndpoints.cs` (AI fields, decisions), `ProjectEndpoints.cs` (delete), `AgentServices.cs`, `Program.cs` |
 
 All new routes live under `/api` like the rest (see `docs/api.md`); JSON camelCase.
@@ -246,7 +248,8 @@ optional on `SectionQuestion` (`web/src/api/types.ts`); a question without `kind
 
 **Main view** (`/sections/:id`)
 
-- Header (`Header.tsx`): breadcrumb, title, status, owner, deadline, version; **AI score** badge (latest
+- *(W6 replaced the score badges, the big stepper, the gate chips and the expectation tiles with the status panel and
+  the annotated text — see W6.)* Header (`Header.tsx`): breadcrumb, title, status, owner, deadline, version; **AI score** badge (latest
   `scoreTrend` score, else the weighted criterion `aiScore` × 20; delta since the last visit; "soon" when W2 is there but
   no AI score yet), **Your score** badge (weighted expert scores × 20, or "n / m" while incomplete); Re-analyze;
   Improve with AI (disabled until the judge round); **Approve**. Stepper Brief → Draft → Fill gaps → Score → Approve
@@ -300,6 +303,124 @@ Rejecting an applied change with a reason is F3. Without W1 the view says the hi
 contract-shaped data (`components/workspace/fixture.ts`, demo "City library services portal"); answering, scoring,
 approving (incl. the 409 gate block and override) work in memory. Calls of the old cards (chat, patches) still go to
 the real API and fail there.
+
+### W6 — the annotated section editor (as built)
+
+Product-owner ask: "It must be clearly visible which section is being edited, what is in it and what is missing; parts
+of the section are colour-highlighted where they have a problem or are missing; an intuitive GUI where the expert tunes
+the section." The text is now the status view; the state that was spread over the header, gate chips and tiles is one
+status panel. Code: [`Data/Annotations.cs`](../../src/NoClue.Api/Data/Annotations.cs) (deterministic, no LLM), route in
+[`Endpoints/WorkspaceEndpoints.cs`](../../src/NoClue.Api/Endpoints/WorkspaceEndpoints.cs), UI in
+`web/src/components/workspace/` (`StatusPanel`, `ContentView`, `ActionPopover`, `ImproveCard`, `MarkdownDiff`,
+`annotate.ts`).
+
+`GET /sections/{id}/annotations` → `AnnotationsView`
+
+```ts
+AnnotationsView = { sectionId, version, paragraphs: AnnotatedParagraph[], ghosts: GhostBlock[], summary: AnnotationSummary }
+
+AnnotatedParagraph = { index, heading, kind,           // the shared paragraph rule (Data/Paragraphs.cs)
+  text,                                               // the paragraph's markdown; span offsets are UTF-16 offsets into it
+  state: 'ok' | 'partial' | 'problem' | 'changed',    // quiet · amber · red (blocks approval) · violet (an AI proposal waits)
+  reasons: string[],                                  // one line each ("1 figure without a source", "FR-07 MUST not answered", …)
+  spans: Span[], expectationKeys: string[],           // expectations this paragraph answers (done ones too)
+  proposal: { patchId, origin, summary, change: 'changed' | 'removed', after: string | null } | null }
+
+Span = { id, start, end, kind: 'tbd' | 'unsourced' | 'requirement' | 'finding' | 'changed',
+         label, severity: 'ok' | 'warn' | 'error' | 'ai' | 'info', detail, questionId?, expectationKey?, findingIndex? }
+
+GhostBlock = { key, afterParagraph /* -1 = before the first */, heading, kind: 'missing' | 'confirm' | 'decision' | 'proposed',
+               text, detail, origin, points, expectationKey, action, questionId, patchId }
+
+AnnotationSummary = { pointsDone, pointsPartial, pointsOpen, byOrigin: { origin, label, points, done, partial }[],
+  gates: Gate[], blocking, paragraphs: { ok, partial, problem, changed }, ghosts, placeholders, unsourcedFigures,
+  findingsTotal, findingsAnchored, lastChange: { at, actorKind, actor, origin, why, version } | null,
+  activity: { state: 'idle' | 'drafting' | 'queued' | 'working' | 'scoring' | 'improving', note, since } }
+```
+
+Rules (`Annotations.Build`):
+
+- **Placeholders.** Every `[TBD …]` is a `tbd` span (label = the text inside); the paragraph is `partial`. The figure
+  check's marker `[TBD: verify source]` / `[TBD: ověřit zdroj]` gives two `unsourced` spans — the figure right before it
+  (number with unit / %, only a unit or emphasis between) and the marker — and the paragraph is `problem` (the `figures`
+  gate blocks). The open question that most likely fills a placeholder is linked (`questionId`): a question naming the
+  same figure, else ≥ 2 shared significant words (≥ 4 letters or with a digit, stop words out) with the marker and its
+  sentence / table cell, overlap ≥ 0.3 of the smaller set.
+- **Requirement IDs** (brief requirements only) are `requirement` spans with the state of their row: the matrix holder
+  uses its own `req:` expectations (done → `ok`, missing MUST → `error`, else `warn`); the first occurrence per paragraph
+  makes it `problem` for a missing MUST and `partial` for a row to confirm; more than 4 such reasons in one paragraph
+  are summarised ("N MUST requirements not answered", "N requirement rows to confirm"). Other parts show the holder's
+  row state (detail "answered in <holder>") without changing their own state.
+- **AI judge findings** (latest stored score, also when stale) are `finding` spans at their verbatim quote: exact match
+  first, then ignoring case, whitespace, `*` `_` `` ` `` and table pipes; a quote longer than 60 characters that is not
+  found whole is anchored by its first 60. `compliance` / `missing-fact` → `error`, `style` / `decision` → `warn`; the
+  paragraph becomes `partial` (red is reserved for blocking gates). Unanchored findings are listed under "Score by
+  criterion" ("Where we lose points · not tied to a passage").
+- **Expectations.** Criteria and instructions stay in the status panel. Requirements without any row are `missing`
+  ghosts after the matrix table. Other expectations: the W2 paragraph, else (not for `missing`) the paragraph covering
+  ≥ 60 % of the expectation's significant words (at least 2) — WS-05's "resolve by keywords", for the annotated view
+  only; `partial` / `decision` items there add a reason and make it `partial`. Open expectations without a paragraph,
+  every `missing` one and the AI decisions are **ghost blocks** (`missing`, `confirm` = partial, `decision`), placed
+  after the best keyword paragraph, else after the last paragraph under the heading sharing ≥ 2 words (or half of the
+  heading), else at the end.
+- **Proposals.** Every `proposed` patch with new content on the current version is matched paragraph by paragraph
+  (`Paragraphs.Match`): changed / removed paragraphs get `proposal` and state `changed` (unless `problem`); paragraphs
+  it would add are `proposed` ghosts after the paragraph they follow.
+- **Summary.** Points by origin from the expectations (sum 100), the W2 gates, counts, the latest revision as the last
+  change, and what the AI does now: `improving` (a round runs; note = the agent's progress note) → `scoring` →
+  `drafting` → `working` / `queued` (agent state younger than 15 min) → `idle` with the last agent note.
+
+**UI.**
+
+- **Header**: title, status, owner, due, version; Re-analyze · **Improve with AI** · Approve. The score badges, the big
+  stepper and the gate chips moved into the status panel (no duplicates). The agent strip shows only while an agent
+  works on answers (not during an improve round, which has its own card).
+- **Status panel** (WS-06), four tiles: *Content* — points done / 100 (+ partly), one bar split by origin (each segment
+  teal done, amber partly, red open; hover = numbers), "Show the N expectations" opens a compact list by origin. This
+  replaces the W4 expectation tiles: every open expectation is now a reason on its paragraph or a ghost in the text, so
+  the tiles were redundant. *Quality* — the AI score from `GET /score` (▲▼ since the last visit, "outdated · vN" when
+  stale, spinner while scoring / improving, Re-score → `POST /score`) next to **You** (the expert's weighted score or
+  "n/m"; click → Score by criterion) and the trend bars. *Approval* — failing blocking gates (click → the first place in
+  the text), non-blocking ones as amber counts. *Your next step* — ONE step for the acting persona: their top question
+  ("Confirm: … · 1 min"; opened in place in the text when a span or ghost names the question, else in "things only you
+  know") → review the waiting Improve change → review another proposal → fix a blocking gate → let the AI improve (no
+  score, stale, or never improved) → give your criterion score → approve. Bottom line: what the AI does now, the last
+  change (who, why, when), the stepper, small. On phones the next step comes first.
+- **Improve with AI** (WS-07): `POST /improve`; while a round runs the card shows the elapsed time and four stages
+  (indicative, by time); done → outcome chips (fixed / question for you / decision / skipped; a click lists them with
+  the finding and what was done), the ONE change as paragraph diffs (first two, "+N more … violet in the text", new
+  paragraphs counted), Accept / Reject; the stop rule (200 `stopped`, or a `stopped` round) is a calm card: "AI cannot
+  improve this much further … That is the AI's limit, not an error" with the open points as a checklist; 409 messages
+  are a dismissable note. While the round's change waits the header button reads "Review change #N". The card shows
+  the latest round while it runs, while its change waits, or for 30 min after it ended (dismissable).
+- **Annotated text**: left edge + tint per paragraph state; a state chip ("To fill · 1 placeholder to fill +1",
+  "Blocks approval · …", "AI proposal · …") opens the paragraph popover. Spans are put into the markdown as links
+  `[piece](#ann-3.7)` cut at markdown syntax (`**`, `*`, `` ` ``, `|`, line breaks; spans inside inline code are dropped)
+  and rendered as: `[TBD]` → amber chip "▢ text"; unsourced figure → red wavy underline + red "⚠ no source" chip;
+  requirement ID → pill with ✓ / ◐ / ✕; finding → red / amber underline. Ghost blocks are dashed boxes ("▢ MISSING ·
+  text · 9 pts · Answer · Upload · Let AI draft", "Decision needed · Decide", "AI proposes a new paragraph · Review").
+  Changed since the last visit: a chip in the actor colour (click → the diff under the paragraph; "Show changes" opens
+  all); on the viewer's first visit there are no change chips (everything would be "new"). "Only open points" collapses
+  runs of fine, unchanged paragraphs.
+- **ONE action popover** for any highlight, state chip or ghost (a bottom sheet on phones): the linked question's
+  closed form (answer in place), the waiting proposal (diff, Accept / Reject the whole change), "Ask AI to fix this" /
+  "Let AI draft" → `POST /chat` with a targeted request (fill this placeholder from sources or say what is needed; find
+  the figure's source or mark it; complete this requirement row; fix this finding; draft this missing part) — the
+  assistant's proposal can be accepted right there; Upload a document (section materials); for decisions "Your decision
+  in one line" → the assistant writes it in as a proposal.
+- **Mini-map** next to the text (sticky, lg+; a horizontal strip above the text on smaller screens): one bar per
+  paragraph in its state colour (height ~ √length), dashed markers for ghosts, a violet dot for "changed since your
+  last visit"; click scrolls there and flashes the paragraph.
+- **WS-02**: `MarkdownDiff` keeps tables as tables in every paragraph diff (content view, changes view, the Improve
+  card, the popover, the Proposals tab): rows matched by their first cell (else by position when similar), changed cells
+  amber with a word diff, added rows teal, removed rows struck; `onlyChanged` hides unchanged rows ("N unchanged rows
+  not shown"). Whole added / removed tables render as tinted tables. Proposals in the Proposals tab show paragraph
+  diffs (from the annotations) instead of the whole-text word diff (`PatchCard` optional `diff`).
+- **WS-04**: the secondary tabs start collapsed (only the tab bar) unless a proposal other than the Improve change
+  waits (then Proposals); clicking the open tab collapses it again.
+- Without the route (older backend, the dev fixture) the text renders plain and the panel shows only what W2 gives.
+
+Verified on the formal demo RFP (own instance, DB `NoClue_W6`): see the journal (W6).
 
 ### W5 — AI score and Improve with AI (as built)
 

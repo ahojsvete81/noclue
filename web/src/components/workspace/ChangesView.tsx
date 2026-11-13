@@ -6,7 +6,7 @@ import { usePatchDecision } from '../AnswerReview'
 import { PatchCard } from '../PatchCard'
 import { Button, Card, Empty, Icon, Skeleton } from '../ui'
 import { actorBorder, actorChip, actorTint, Cap, ReasonChip } from './common'
-import { InlineDiff } from './InlineDiff'
+import { isTable, MarkdownBlock, MarkdownDiff } from './MarkdownDiff'
 import { plain } from './paragraphs'
 
 export type SinceMode = 'visit' | 'day' | 'all'
@@ -225,11 +225,11 @@ function ParagraphDiff({ c }: { c: ParagraphChange }) {
         {c.revisionId != null && <span className="ml-auto font-mono text-[11px] text-faint">revision #{c.revisionId}</span>}
       </div>
       {c.kind === 'changed' && c.before != null && c.after != null ? (
-        <InlineDiff before={plain(c.before)} after={plain(c.after)} className="whitespace-pre-wrap break-words text-[14px] leading-[1.6]" />
+        <MarkdownDiff before={c.before} after={c.after} className="whitespace-pre-wrap break-words text-[14px] leading-[1.6]" />
       ) : c.kind === 'added' ? (
-        <div className="whitespace-pre-wrap break-words rounded-md bg-teal-soft px-2 py-1.5 text-[14px] leading-[1.6] text-teal-strong">{plain(c.after ?? '')}</div>
+        isTable(c.after) ? <MarkdownBlock text={c.after ?? ''} tone="added" /> : <div className="whitespace-pre-wrap break-words rounded-md bg-teal-soft px-2 py-1.5 text-[14px] leading-[1.6] text-teal-strong">{plain(c.after ?? '')}</div>
       ) : (
-        <div className="whitespace-pre-wrap break-words rounded-md bg-red-soft px-2 py-1.5 text-[14px] leading-[1.6] text-red line-through decoration-red/50">{plain(c.before ?? '')}</div>
+        isTable(c.before) ? <MarkdownBlock text={c.before ?? ''} tone="removed" /> : <div className="whitespace-pre-wrap break-words rounded-md bg-red-soft px-2 py-1.5 text-[14px] leading-[1.6] text-red line-through decoration-red/50">{plain(c.before ?? '')}</div>
       )}
     </div>
   )
