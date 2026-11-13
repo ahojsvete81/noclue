@@ -1,7 +1,7 @@
 ---
 key: risks
 title: Risks & mitigation
-version: 1
+version: 2
 learnedFrom: "Hackathon v1, hand-written; modelled on the delivery risk catalogue and the project governance model"
 owner:
   roles: [project_manager]
@@ -56,6 +56,8 @@ contractual risk. Length: about one page.
   readiness ("not yet activated", "managed by group IT"), third parties (carrier platforms, other vendors), data
   migration volumes, mandated technology that differs from our standards, ambitious non-functional targets, and the
   contract chapter (liability, penalties, payment, retention, warranty length).
+- **RFP brief, "Issues and risks":** risks and problems the client lists itself (IDs like RISK-02, ISS-03); a client
+  risk that our delivery touches belongs in the table with the client's ID.
 - **Knowledge base:** the delivery risk catalogue (typical risks with proven mitigations and typical owners), the
   governance model (RAID log, escalation), the standard terms and negotiation playbook (to judge contract risks).
 - **Past projects:** lessons from comparable projects, only as recorded.

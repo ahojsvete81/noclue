@@ -1,7 +1,7 @@
 ---
 key: understanding
 title: Understanding of requirements
-version: 1
+version: 2
 learnedFrom: "Hackathon v1, hand-written; modelled on the requirement analysis of the Hofmann Menü-Manufaktur data warehouse tender"
 owner:
   roles: [solution_architect]
@@ -62,6 +62,9 @@ Length: about two pages. Quote, do not paraphrase, wherever a figure or a target
   scope in/out, current IT landscape (systems, versions, what exists and what does not yet exist), project
   timeline, key dates (including the clarification deadline), budget, regulation and group policies, MUST
   requirements, contract and evaluation chapters (they reveal constraints too).
+- **RFP brief, "Issues and risks":** the client's own list of today's problems (e.g. an annex sheet "Current
+  issues", IDs like ISS-01) is the best material for *Your situation today*: quote the problem and its figure and
+  keep the client's ID. These are not requirements and get no compliance row.
 - **Contradictions to hunt for:** the same date given differently in two places; a hosting region in the IT
   landscape that differs from the one in the non-functional requirements; a scope item that depends on something
   the RFP lists as not available yet (e.g. an interface "not yet activated"); a budget that cannot cover the

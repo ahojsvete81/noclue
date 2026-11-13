@@ -1,7 +1,7 @@
 ---
 key: requirements-response
 title: Requirements response
-version: 1
+version: 2
 learnedFrom: "Hackathon v1, hand-written; split out of the solution playbook's compliance matrix for RFPs that ask for an answer per requirement (compliance matrix, requirements catalogue, Lastenheft)"
 owner:
   roles: [solution_architect]
@@ -38,7 +38,9 @@ solution design is described.
 ### Requirements
 | ID | Requirement (short) | Priority | Compliance | How we meet it | Note |
 |---|---|---|---|---|---|
-One row for EVERY requirement of the RFP brief, in the client's order and with the client's IDs.
+One row for EVERY requirement of the RFP brief, in the client's order and with the client's IDs. The client's
+issues and risks (the brief's "Issues and risks" list, e.g. ISS-01) get no row; refer to them in "How we meet it" where a
+requirement solves one.
 
 ### Deviations
 For every Partially met / Alternative / Not offered row: what we offer instead and why.
@@ -59,7 +61,7 @@ When the client gives a template (e.g. a spreadsheet catalogue), mirror its colu
 | Item | Sourced when | Drafted when | Missing when |
 |---|---|---|---|
 | coverage | Every requirement ID of the brief has a row | Rows complete but some wording paraphrased loosely | Requirements of the brief have no row |
-| compliance-status | Each MUST row's status follows from a sourced component or the architect confirmed it | Status is your assessment | The requirement list was not found |
+| compliance-status | Each MUST row marked Fully met has `complianceEvidence` (KB document, past project, material or a verbatim expert answer), or the architect confirmed it | Status is your assessment | The requirement list was not found |
 | evidence | Every MUST row names a component, method or reference from the sources | Generic "how" text | MUST rows without any "how" |
 | deviations | Each deviation has an alternative confirmed by the architect or bid manager | Alternative proposed by you | A requirement cannot be met and nobody decided |
 
@@ -72,6 +74,10 @@ When the client gives a template (e.g. a spreadsheet catalogue), mirror its colu
 ## Quality bar and pitfalls
 
 - Use the client's IDs exactly; never merge or renumber requirements.
+- The engine checks the matrix against the RFP brief: a requirement without a row is sent back, and after the
+  correction round added as a `[TBD]` row; a MUST row marked Fully met without `complianceEvidence` is sent back, and
+  then marked `[TBD: confirm]`. Give the evidence (the reference architecture, the security standard, a past project)
+  instead of retreating to "Partially met".
 - "Fully met" is the default where the reference architecture or the security standard covers a requirement, and
   it is not a reason to mark it partially met. Mark "Partially met" only where something is really missing.
 - Keep each "How" short and concrete (component, standard, method), with no marketing.

@@ -5,7 +5,11 @@ using NoClue.Api.Data;
 
 namespace NoClue.Api.Agents;
 
-public sealed record DraftResult(string Content, List<SectionItem> Items, List<SectionQuestion> Questions, int Turns, List<string> Downgrades);
+public sealed record DraftResult(string Content, List<SectionItem> Items, List<SectionQuestion> Questions, int Turns, List<string> Downgrades)
+{
+    /// <summary>Requirement coverage of the compliance matrix in this section (DR-02); null when the section has none.</summary>
+    public ComplianceCheck.Summary? Coverage { get; init; }
+}
 
 /// <summary>Drafter profile: drafts one section and rates its checklist. Terminal tool: submit_section.</summary>
 public sealed class SectionDrafter(AgentLoop loop)
@@ -72,7 +76,12 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
    "text":{"type":"string"},"itemKey":{"type":"string","description":"checklist key the answer fills"}},"required":["text"]}},
  "derivedFigures":{"type":"array","description":"Figures in the content you calculated from source numbers.","items":{"type":"object","properties":{
    "value":{"type":"string","description":"the figure as it appears in the content, e.g. 1350000"},
-   "expression":{"type":"string","description":"arithmetic over plain source numbers, e.g. 450000 + 520000 + 380000 or 12500 * 24"}},"required":["value","expression"]}}},
+   "expression":{"type":"string","description":"arithmetic over plain source numbers, e.g. 450000 + 520000 + 380000 or 12500 * 24"}},"required":["value","expression"]}},
+ "complianceEvidence":{"type":"array","description":"Only with a compliance matrix: for every MUST requirement marked Full, what proves we meet it.","items":{"type":"object","properties":{
+   "id":{"type":"string","description":"requirement ID as in the matrix"},
+   "sources":{"type":"array","items":{"type":"object","properties":{
+     "kind":{"type":"string","enum":["material","kb_document","kb_project","expert"]},
+     "ref":{"type":"string"},"quote":{"type":"string","description":"verbatim (required for material and expert)"}},"required":["kind","ref"]}}},"required":["id","sources"]}}},
  "required":["items","content","questions"]}
 """;
 
@@ -93,6 +102,8 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         public List<string> MissingDependencies { get; init; } = [];
         /// <summary>The other parts of this proposal's outline: number, client-facing title, type, instructions.</summary>
         public List<(string Number, string Title, string Type, string? Instructions)> OutlineParts { get; init; } = [];
+        /// <summary>This section holds the proposal's compliance matrix: every brief requirement needs a row (DR-02).</summary>
+        public bool OwnsComplianceMatrix { get; init; }
     }
 
     public async Task<DraftResult> DraftAsync(DraftInput input, CancellationToken ct)
@@ -130,6 +141,11 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         DraftResult? result = null;
         var language = DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)));
         var corpus = FactCorpus(input, expertTexts);
+        var brief = RfpBrief.FromJson(ctx.Project.RfpBrief);
+        // Evidence for "Full" on MUST rows: expert sources must quote an answer verbatim (a bare expert id confirms nothing).
+        var evidenceCheck = new GroundingCheck(ctx, expertTexts, s.Id, expertQuoteRequired: true);
+        string? firstSubmit = null;   // what the coverage check sent back on the first submit (shown in the coverage event)
+        var statusApproved = input.IncludeExpertInput && s.Items.Any(i => ComplianceCheck.StatusItemKeys.Contains(i.Key) && i.State == ItemState.Approved);
         var profile = new AgentProfile
         {
             Name = "drafter",
@@ -144,6 +160,12 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
                 var check = new GroundingCheck(ctx, expertTexts, s.Id, input.Playbook?.DecisionItems);
                 var r = Normalize(args, cfg, check);
 
+                // Requirement coverage of the compliance matrix (DR-02): missing rows, "Full" on MUST rows without evidence.
+                var compliance = ComplianceCheck.Applies(brief) ? new ComplianceCheck(brief!, input.OwnsComplianceMatrix, statusApproved) : null;
+                compliance?.Check(r.Content, args, evidenceCheck.CheckSource);
+                if (compliance is not null) check.Errors.AddRange(compliance.Errors);
+                if (attempt == 1) firstSubmit = compliance?.Findings();
+
                 // Figures in the text: numbers, dates and requirement IDs need a source (or a declared calculation).
                 var facts = new FactCheck(corpus, KnownDates(ctx));
                 facts.AddDerived(args);
@@ -154,8 +176,17 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
                                      "declare calculations in derivedFigures, or replace them with **[TBD: ...]** and ask the expert");
 
                 if (check.Errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", check.Errors.Select(e => "- " + e)));
+                ComplianceCheck.Summary? coverage = null;
+                if (compliance is not null && (compliance.HasMatrix || input.OwnsComplianceMatrix))
+                {
+                    var (fixedContent, sum) = compliance.Apply(r.Content, language);
+                    compliance.AdjustItems(r.Items, sum);
+                    if (fixedContent != r.Content) unsourced = facts.Check(fixedContent);   // rows added from the brief are checked too
+                    r = r with { Content = fixedContent };
+                    coverage = sum with { FirstSubmit = attempt > 1 ? firstSubmit : null };
+                }
                 if (unsourced.Count > 0) r = r with { Content = FactCheck.Flag(r.Content, unsourced, language) };
-                result = r with { Downgrades = check.Errors };
+                result = r with { Downgrades = check.Errors, Coverage = coverage };
                 return Task.FromResult<string?>(null);
             },
         };
@@ -410,6 +441,15 @@ Checklist items, sources, placeholders and questions work as usual; keep [TBD: .
             sb.AppendLine();
             sb.AppendLine("RFP brief (structured reading of the whole RFP, shared by all sections; quote the RFP itself, not the brief):");
             sb.AppendLine(brief.Format());
+            if (brief.Requirements.Count > 0 && input.OwnsComplianceMatrix)
+                sb.AppendLine($"COMPLIANCE MATRIX: this part holds the proposal's compliance matrix. It needs one row for EVERY requirement of the brief " +
+                              $"({brief.Requirements.Count}, of which {brief.Requirements.Count(r => r.Priority == "MUST")} MUST; issues and risks get no row): the client's ID " +
+                              "in an ID column, the compliance level (Full / Partial / Alternative / Not offered, or the client's own levels) in a compliance column. " +
+                              "The engine checks the rows. Every MUST row marked Full needs complianceEvidence {id, sources}: a kb_document / kb_project / material " +
+                              "source or an expert answer quoted verbatim (an RFP quote only restates the requirement); without it keep Full, add **[TBD: confirm]** and ask (do not retreat to Partial for lack of evidence).");
+            else if (brief.Requirements.Count > 0 && cfg.Key is "solution" or "requirements-response")
+                sb.AppendLine("The full compliance matrix is in another part of this proposal. If this part has a compliance table anyway, every MUST row " +
+                              "marked Full needs complianceEvidence {id, sources} (KB, material or a verbatim expert answer).");
         }
 
         sb.AppendLine();

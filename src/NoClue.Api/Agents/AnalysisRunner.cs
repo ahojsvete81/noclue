@@ -106,7 +106,8 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         var project = await db.Projects.FirstAsync(p => p.Id == projectId, ct);
         var newestRfp = await db.ProjectFiles.Where(f => f.ProjectId == projectId && f.Kind == "rfp").MaxAsync(f => (DateTime?)f.CreatedAt, ct);
         var rfpCount = await db.ProjectFiles.CountAsync(f => f.ProjectId == projectId && f.Kind == "rfp", ct);
-        if (project.RfpBrief is not null && project.RfpBriefAt is { } at && newestRfp is { } nr && at > nr && BriefFileCount(project) == rfpCount)
+        if (project.RfpBrief is not null && project.RfpBriefAt is { } at && newestRfp is { } nr && at > nr && BriefFileCount(project) == rfpCount
+            && RfpBrief.FromJson(project.RfpBrief)?.Version == RfpBrief.CurrentVersion)
         {
             await events.WriteAsync(projectId, null, "info", "RFP brief is up to date; reused");
             return;
@@ -131,7 +132,7 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             await db.SaveChangesAsync(ct);
             var must = brief.Requirements.Count(r => r.Priority == "MUST");
             await events.WriteAsync(projectId, null, "result",
-                $"RFP brief · {brief.Requirements.Count} requirements ({must} MUST) · {brief.EvaluationCriteria.Count} evaluation criteria · " +
+                $"RFP brief · {brief.Requirements.Count} requirements ({must} MUST) · {brief.Issues.Count} issues / risks · {brief.EvaluationCriteria.Count} evaluation criteria · " +
                 $"{brief.Deadlines.Count} dates · {brief.Ambiguities.Count} ambiguities");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -286,6 +287,7 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
                     .Select(s => (s.Number, s.Title, typeTitles.GetValueOrDefault(s.ConfigKey, s.ConfigKey), s.Instructions)).ToList(),
                 IncludeExpertInput = includeExpertInput,
                 Playbook = playbook,
+                OwnsComplianceMatrix = OwnsComplianceMatrix(section, allSections),
             };
             var draft = await drafter.DraftAsync(input, ct);
 
@@ -311,13 +313,16 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             section.UpdatedAt = DateTime.UtcNow;
             Readiness.Apply(section);
             section.AgentState = AgentStates.Idle;
-            section.AgentNote = $"Drafted · {section.ReadinessPct} % ready · {section.Questions.Count(q => q.Status == "open")} open questions";
+            section.AgentNote = $"Drafted · {section.ReadinessPct} % ready · {section.Questions.Count(q => q.Status == "open")} open questions" +
+                                (draft.Coverage is { OwnsMatrix: true } cov ? $" · {cov.Short}" : "");
             section.AgentUpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
 
             var openQ = section.Questions.Count(q => q.Status == "open");
             if (draft.Downgrades.Count > 0)
                 await events.WriteAsync(projectId, sectionId, "info", $"{section.Title} · grounding audit: {draft.Downgrades.Count} issue(s) downgraded — {EventWriter.Trim(string.Join("; ", draft.Downgrades), 300)}");
+            if (draft.Coverage is { } coverage)
+                await events.WriteAsync(projectId, sectionId, "result", $"{section.Title} · {coverage.Describe()}");
             var split = section.Questions.Where(q => q.Status == "open").GroupBy(q => q.AssigneeExpertId)
                 .Select(g => (Name: ctx.Experts.FirstOrDefault(e => e.Id == g.Key)?.Name ?? "project owner", Count: g.Count(), IsOwner: g.Key == owner?.Id))
                 .OrderByDescending(x => x.IsOwner).ToList();
@@ -349,6 +354,15 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             return false;
         }
     }
+
+    /// <summary>
+    /// The section that must answer every requirement of the brief (DR-02): the requirements response, or the solution when
+    /// the outline has no requirements response. A part presented as slides never holds the matrix.
+    /// </summary>
+    public static bool OwnsComplianceMatrix(Section section, IEnumerable<Section> outline)
+        => section.OutputForm != OutputForm.Slides
+           && (section.ConfigKey == "requirements-response"
+               || (section.ConfigKey == "solution" && outline.All(s => s.ConfigKey != "requirements-response" || s.OutputForm == OutputForm.Slides)));
 
     private static List<(ContributorRule Rule, ExpertMatch Match)> RouteContributors(Playbook? pb, RoutingContext routing)
         => pb?.Contributors.Select(r => (r, ExpertMatcher.Route(r, routing, useLoad: false))).ToList() ?? [];

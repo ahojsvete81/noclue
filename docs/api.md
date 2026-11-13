@@ -85,7 +85,15 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | POST | `/sections/{id}/chat` | `{ author, message }` | `ChatResult`. The assistant may call `propose_patch`; the patch is stored as `proposed` and never applied without `/patches/{id}/accept`. |
 
 `/projects/{id}/analyze` drafts only sections with `included = true` (the outline) and reuses the RFP brief when it is
-newer than the RFP files. `/sections/{id}/analyze` returns 400 for a section that is not included.
+newer than the RFP files (and of the current brief version). `/sections/{id}/analyze` returns 400 for a section that is not included.
+
+`Project.rfpBrief` (JSON string) has `requirements[] { id, priority, category, text }` and, separately,
+`issues[] { id, kind: issue | risk | other, text }` (entries of the client's issue / risk lists, never requirements),
+plus `version` (2). Requirement coverage: the section that holds the compliance matrix (`requirements-response`, else
+`solution`) gets one row per brief requirement; missing rows are appended as `[TBD]` rows and a MUST row marked Full
+without evidence is marked `[TBD: confirm]`. The result is in an event (`<title> · requirement coverage 38/41 answered
+(23/25 MUST) · …`), in that section's `agentNote` (`… · 38/41 requirements answered`) and in the note of its
+`coverage` / `requirement-mapping` item.
 
 ### Outline (agents track)
 
