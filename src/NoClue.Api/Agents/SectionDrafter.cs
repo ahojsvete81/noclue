@@ -316,7 +316,8 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         if (letters == 0) return "English";
         double Ratio(string chars) => (double)sample.Count(c => chars.Contains(char.ToLowerInvariant(c))) / letters;
         if (Ratio("ěščřžůťďň") > 0.004) return "Czech";
-        if (Ratio("ľĺŕôäšťžčň") > 0.004) return "Slovak";
+        // Slovak by its own letters only: "ä" and the letters shared with Czech made German tenders "Slovak" (found by the eval loop)
+        if (Ratio("ľĺŕô") > 0.002) return "Slovak";
         if (Ratio("ąęłńśźż") > 0.004) return "Polish";
         if (Ratio("äöüß") > 0.004) return "German";
         return "English";

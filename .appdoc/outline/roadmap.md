@@ -12,7 +12,7 @@ Three layers:
 3. **Outline proposal**: built from the RFP brief. Precedence: structure the RFP prescribes → bid manager's choice
    → template for the tender type → generic default.
 
-OUT-01 to OUT-07 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md](README.md)).
+OUT-01 to OUT-08 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md](README.md)).
 
 ## Decisions
 
@@ -25,11 +25,7 @@ OUT-01 to OUT-07 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md
 
 ## Phases
 
-| ID | Phase | Scope | Done when |
-|---|---|---|---|
-| OUT-08 | Measured in the eval loop | Outline coverage (requested parts covered, nothing unrequested of size) becomes a metric of the evaluation loop ([drafting roadmap](../drafting/roadmap.md), DR-06). | The metric runs on every eval case. |
-
-Order: OUT-08 as soon as the eval loop exists. Smaller follow-ups: OUT-09 drag and drop and
+All planned phases are done. Smaller follow-ups: OUT-09 drag and drop and
 "what changed" when re-proposing; OUT-10 section owners can suggest outline changes; OUT-11 spreadsheet form (fill
 the client's commercial sheet, e.g. the formal demo RFP's price annex); OUT-12 pptx in the company template; OUT-13 edit templates in the app (today: save new, delete old).
 

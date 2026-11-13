@@ -58,6 +58,9 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         });
     }
 
+    /// <summary>Reviews the section's pending answers now and waits for the result (eval loop; errors are thrown).</summary>
+    public Task ReviewNowAsync(int sectionId) => ReviewAsync(sectionId, allowRerun: true);
+
     private async Task RunSafeAsync(int sectionId)
     {
         try { await ReviewAsync(sectionId, allowRerun: true); }

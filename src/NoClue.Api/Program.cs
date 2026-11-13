@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NoClue.Api.Agents;
 using NoClue.Api.Data;
 using NoClue.Api.Endpoints;
+using NoClue.Api.Eval;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
@@ -11,6 +12,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamin
 builder.Services.AddCoreServices();                          // Endpoints/CoreServices.cs  (core API track)
 builder.Services.AddAgentServices(builder.Configuration);    // Agents/AgentServices.cs    (agents track)
 builder.Services.AddAccessGate();                            // Endpoints/AccessGate.cs    (shared access password)
+builder.Services.AddEvalServices(builder.Configuration);     // Eval/EvalEndpoints.cs      (evaluation loop, after the agents)
 
 var app = builder.Build();
 
@@ -42,6 +44,7 @@ api.MapSectionEndpoints();    // Endpoints/SectionEndpoints.cs   (core API track
 api.MapKnowledgeEndpoints();  // Endpoints/KnowledgeEndpoints.cs (core API track)
 api.MapPlaybookEndpoints();   // Endpoints/PlaybookEndpoints.cs  (section playbooks, Playbooks/*.md)
 api.MapAgentEndpoints();      // Agents/AgentEndpoints.cs        (agents track)
+api.MapEvalEndpoints();       // Eval/EvalEndpoints.cs           (evaluation loop)
 
 app.MapFallbackToFile("index.html");
 app.Run();

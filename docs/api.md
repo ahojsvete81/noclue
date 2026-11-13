@@ -20,6 +20,7 @@ configured password the gate is open in Development and closed elsewhere.
 | Agents | `Agents/**` | `/llm/ping`, analyze, section chat |
 | Web | `web/**` | (client) |
 | Demo data | `Seed/experts.json`, `Seed/kb-projects.json`, `Seed/kb-documents.json`, `demo/**` | – |
+| Eval | `Eval/**` | `/eval/*` (evaluation loop) |
 
 Do not edit files owned by another track. If a shared shape must change, say so in your final report.
 
@@ -137,6 +138,21 @@ another section the trace gets an `info` event "Affects <section title>: <note>"
 New fields: `Section.agentState | agentNote | agentUpdatedAt`; `SectionQuestion.answeredBy | answeredAt | agentVerdict |
 agentNote | patchId | followUpOf` (plus `assigneeExpertId | assigneeReason` from playbook routing);
 `SectionPatch.origin | questionIds`, status `superseded`; `ItemUpdate.reason`.
+
+## Evaluation loop
+
+Measures the drafting flow on cases with a hidden truth (`.appdoc/drafting/README.md`, "Evaluation loop"; case format
+`.appdoc/drafting/eval/README.md`). Cases are read from `<Eval:Dir>/cases/<id>/case.json`, reports written to
+`<Eval:Dir>/runs/<id>/` (`Eval:Dir` / env `Eval__Dir`, default `<content root>/../../data/eval`, gitignored).
+
+| Method | Route | Body | Returns / effect |
+|---|---|---|---|
+| GET | `/eval/cases` | – | `{ dir, errors[], cases: [{ id, name, description, files, truth, expected, traps, requestedParts, error }] }` (`error` when a tender file is missing) |
+| POST | `/eval/runs` | `{ cases?: string[], parallel?: bool }` | 202 `EvalRunLine`. Background, one run at a time (400 with `message` while one runs, for unknown cases or missing files). Per case: project `[eval <run id>] …` with the tender files → outline proposed and confirmed → analysis → `Eval:Rounds` rounds of simulated expert answers (from the truth only, "unknown" otherwise) → answer review → proposed `answers` patch accepted → scores and LLM judge. Eval projects stay in the database. |
+| GET | `/eval/runs` | – | `EvalRunLine[]` newest first: `{ id, status, startedAt, finishedAt, model, rounds, cases: [{ caseId, status, stage, projectId, truthPct, contradicted, unsourcedFigures, flaggedFigures, tbdLeft, questions, unknown, judgePct, outlinePct, unrequestedOfSize, traps ("3/5"), readinessAfterAnalysis, readinessFinal, durationS, llmCalls, error }] }` |
+| GET | `/eval/runs/{id}` | – | full `EvalRunReport` (= `runs/<id>/report.json`): per case `llm`, `outline`, `afterAnalysis` / `final` snapshots, `rounds[]`, `questions`, `truth` (per fact verdict and whether the expert gave it), `traps[]`, `judge` (`scorePct` 0–100; `criteria[]` per criterion: mean 0–5 over the parts that contribute, part count, weakest part; `sections[]` = `SectionScore` per part: `overall`, `perCriterion[] { criterionId, criterion, weightPct, applicable, score 0–5, rationale, whereWeLosePoints[] }`, `findings[] { text, kind: style · missing-fact · decision · compliance, quote? }`; from `Agents/SectionJudge`), `warnings[]` |
+| POST | `/eval/runs/{id}/rescore` | – | 202 `EvalRunLine`. Re-computes the scores of a finished run from its projects (snapshot, outline, truth and traps, criteria judge) without a new analysis or new answers; 400 while a run is active. |
+| GET | `/eval/runs/{id}/summary` | – | `text/markdown` summary (= `runs/<id>/summary.md`) |
 
 ## Rules every track keeps
 

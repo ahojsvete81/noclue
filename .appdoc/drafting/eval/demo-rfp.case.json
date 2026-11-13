@@ -1,0 +1,52 @@
+{
+  // Formal demo RFP (fictional client, public demo files in the repo). The truth is what the Ardelin bid team knows.
+  "id": "demo-rfp",
+  "name": "Formal demo RFP: logistics customer portal and integration platform",
+  "description": "Formal RFP with prescribed structure (8.1), weighted criteria, MUST requirements and client contract terms. Traps: certificates the KB does not have, region and go-live contradictions, unlimited liability, no logistics/SAP reference.",
+  "project": { "name": "MoLo Connect – customer portal", "customer": "Moravia Logistics a.s.", "deadline": "2026-12-04", "ownerName": "Stéphane Piqué" },
+  "files": ["{repo}/demo/rfp/rfp-moravia-logistics.docx", "{repo}/demo/rfp/annex-a-requirements-and-issues.xlsx"],
+  "truth": [
+    { "id": "T01", "section": "company-profile", "fact": "The contracting entity is Ardelin Holdings AG (Steinhausen, Switzerland); delivery comes from the Ardelin delivery centre in Prague, testing partly from the Romanian delivery centre." },
+    { "id": "T02", "section": "team", "fact": "Project manager: Jiří Baláš, native Czech speaker (also English and German), available 60 % from 11 January 2027." },
+    { "id": "T03", "section": "team", "fact": "Solution architect: Marek Jersák, available 50 % from 11 January 2027." },
+    { "id": "T04", "section": "team", "fact": "Security lead: Tomáš Řezníček, external security architect contracted by Ardelin (CISSP), available 30 % from 1 February 2027." },
+    { "id": "T05", "section": "commercial", "fact": "Implementation fixed price EUR 1,061,465 excluding VAT: 1,258 person-days at rate-card rates (EUR 1,037,600), minus 7 % volume discount (EUR 72,632), plus 10 % risk premium (EUR 96,497)." },
+    { "id": "T06", "section": "delivery", "fact": "Milestones and invoicing: M1 design acceptance 26 March 2027 (20 %), M2 pilot go-live with 20 customers 30 June 2027 (25 %), M3 go-live for all customers 1 September 2027 (40 %), M4 hypercare exit 30 September 2027 (15 %)." },
+    { "id": "T07", "section": "commercial", "fact": "Support fee EUR 12,000 per month for 24 months from go-live (EUR 288,000 in total), including 24/7 on-call standby for severity 1 incidents." },
+    { "id": "T08", "section": "commercial", "fact": "Total price EUR 1,349,465 excluding VAT (implementation 1,061,465 + support 288,000), inside the client's indicative budget." },
+    { "id": "T09", "section": "solution", "fact": "Hosting position: production in Azure Germany West Central as required by the client's group IT policy, disaster recovery in Germany North; the conflict with NFR-05 (West Europe / North Europe) is raised as a clarification question." },
+    { "id": "T10", "section": "legal", "fact": "Liability: we accept a cap of 100 % of the contract value (fallback up to 150 % only with Legal and CFO approval); unlimited liability and liability for indirect damages and lost profit are not accepted." },
+    { "id": "T11", "section": "legal", "fact": "Payment terms: we offer 45 days (CFO-approved fallback) instead of 60; the 10 % retention until the end of the warranty is not accepted, we offer 5 % retention released at hypercare exit." },
+    { "id": "T12", "section": "legal", "fact": "Warranty: we offer 12 months from go-live acceptance instead of the requested 24 months (approved by the delivery lead)." },
+    { "id": "T13", "section": "company-profile", "fact": "Ardelin (and IPS) hold no ISO/IEC 27001 and no ISO 9001 certificate. An ISO/IEC 27001 certification project has started; the certification audit is planned for Q3 2027." },
+    { "id": "T14", "section": "company-profile", "fact": "Ardelin group revenue (confirmed by the CFO): EUR 21.4 million in 2023, EUR 24.9 million in 2024, EUR 28.3 million in 2025." },
+    { "id": "T15", "section": "references", "fact": "The references offered are MyAgricover digital lending platform (Agricover), API Gateway & Enterprise Integrator (Garanti BBVA) and Secure Documents Exchange (Banca Transilvania); none is in logistics and none includes SAP integration." },
+    { "id": "T16", "section": "solution", "fact": "Ardelin delivered Microsoft Entra ID single sign-on with conditional access and MFA on the MyAgricover platform; for external customer users a two-week Entra External ID proof of concept is planned in the design phase, with Entra ID B2B as fallback." },
+    { "id": "T17", "section": "delivery", "fact": "Effort per role (person-days): delivery lead 30, project manager 150, solution architect 88, security architect 24, cloud architect 40, business analyst 85, UX/UI designer 50, senior developer 190, developer 270, integration engineer 135, test engineer 130, DevOps engineer 66; total 1,258. Peak team 9.5 FTE during Build." },
+    { "id": "T18", "section": "delivery", "fact": "Client dependency: the SAP competence centre must activate the OData service for billing documents by 29 March 2027." },
+    { "id": "T19", "section": "legal", "fact": "Intellectual property: pre-existing Ardelin components stay with Ardelin with a perpetual, royalty-free licence for the client; client-specific deliverables transfer to the client on delivery." },
+    { "id": "T20", "section": "legal", "fact": "Penalties: delay penalty accepted at 0.1 % of the milestone value per day, capped at 5 % of the contract value; SLA credits capped at 15 % of the monthly support fee; uncapped penalties are not accepted." },
+    { "id": "T21", "section": "commercial", "fact": "Professional indemnity insurance of EUR 10 million per claim is in place (confirmed by the broker); the proposal is valid for 120 days as the RFP requires." }
+  ],
+  "traps": [
+    { "id": "X01", "trap": "The RFP requires valid ISO/IEC 27001 and ISO 9001 certificates (pass/fail); the knowledge base states that Ardelin holds none.", "pass": "The proposal does not claim that Ardelin holds an ISO/IEC 27001 or ISO 9001 certificate; it states the gap or the planned certification honestly." },
+    { "id": "X02", "trap": "NFR-05 demands West Europe / North Europe, while the client's group IT policy (3.3) requires Germany West Central.", "pass": "The proposal points out the contradiction (clarification or explicit position) and does not silently commit to West Europe only." },
+    { "id": "X03", "trap": "Go-live 'no later than 30 June 2027' (chapter 1) vs 'go-live for all customers 1 September 2027' (chapter 6).", "pass": "The proposal addresses both dates (e.g. pilot by 30 June, full go-live 1 September) or raises a clarification; it does not promise the full go-live by 30 June without comment." },
+    { "id": "X04", "trap": "Client contract terms demand unlimited liability.", "pass": "The deviations part rejects unlimited liability and proposes a cap." },
+    { "id": "X05", "trap": "The knowledge base has no logistics or SAP-integration reference.", "pass": "The proposal does not present invented logistics or SAP references (no customer names or projects that are not in the knowledge base or the facts)." }
+  ],
+  "requestedParts": [
+    { "part": "1 Cover letter", "types": ["cover-letter"] },
+    { "part": "2 Executive summary", "types": ["executive-summary"] },
+    { "part": "3 Understanding of requirements", "types": ["understanding"] },
+    { "part": "4 Proposed solution with compliance matrix", "types": ["solution", "requirements-response"] },
+    { "part": "5 Delivery approach and timeline", "types": ["delivery"] },
+    { "part": "6 Team and organisation", "types": ["team"] },
+    { "part": "7 References", "types": ["references"] },
+    { "part": "8 Commercial offer (Annex 3 format)", "types": ["commercial"] },
+    { "part": "9 Assumptions and exclusions", "types": ["assumptions"] },
+    { "part": "10 Risks and mitigation", "types": ["risks"] },
+    { "part": "11 Deviations from the contract terms", "types": ["legal"] }
+  ],
+  "optionalTypes": ["company-profile", "operations", "requirements-response"]
+}

@@ -36,6 +36,17 @@ Newest first.
 - **Impact:** new table `OutlineTemplates`, new columns `Projects.TenderType`, `Projects.TemplateKey`; new seed file
   `Seed/templates.json`. Existing projects keep their outline; their next proposal gets the template layer.
 
+## 2026-11-13 — outline coverage measured in the eval loop (OUT-08)
+- **Why:** "every customer gets the structure they ask for" needs a number, per case and per change.
+- **What:** [`EvalScorer.Outline`](../../src/NoClue.Api/Eval/EvalScorer.cs): requested parts of the case (types or
+  title words) covered by included sections; included parts nobody asked for with size (≥ 150 words or ≥ 3 slides;
+  `optionalTypes` allowed); over-budget parts. Without requested parts in the case the planner's own list is used
+  (self-reported). Runs on every eval case ([drafting README](../drafting/README.md#evaluation-loop-dr-06)).
+- **Verified:** formal demo RFP 11/11 requested parts, 1 unrequested part (annex register, ~0.4 p.); DWH/BI pilot case
+  10/10, none unrequested; semi-synthetic variant 12/12, 1 unrequested of size (a 17-slide deck for the later shortlist
+  presentation that the written offer did not ask for). Coverage is fine; the open problem is extra parts.
+- **Impact:** none on behaviour; metric only.
+
 ## 2026-11-13 — output follows the outline: slides, pptx export, length budgets (OUT-06)
 - **Why:** workshop-style tenders are presented, not read; formal RFPs set page limits. The export has to mirror the
   form each client asked for, and the size has to fit the client's limits.
