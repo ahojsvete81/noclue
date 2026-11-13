@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { outlineApi } from '../api/outline'
 import type { ProjectDetail, Section } from '../api/types'
 import { FileDrop, FileList } from '../components/FileDrop'
 import { OutlinePanel } from '../components/OutlinePanel'
@@ -47,6 +48,10 @@ export default function ProjectBoard() {
       return 15_000
     },
   })
+
+  // same cache entry as the OutlinePanel: the PPTX export appears once a part is delivered as slides
+  const outline = useQuery({ queryKey: ['outline', id], queryFn: () => outlineApi.get(id), enabled: Number.isFinite(id) })
+  const hasSlides = !!outline.data?.sections.some((s) => s.included && s.outputForm === 'slides')
 
   const analyzing = q.data?.project.status === 'analyzing'
   const live = analyzing || Date.now() - kickedAt < 15_000 || !!q.data?.sections.some((s) => s.status === 'drafting')
@@ -173,6 +178,12 @@ export default function ProjectBoard() {
                 <Icon name="download" />
                 Download DOCX
               </a>
+              {hasSlides && (
+                <a href={api.exportPptxUrl(id)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-[13.5px] font-medium shadow-card transition hover:border-line-strong hover:bg-sunken">
+                  <Icon name="download" />
+                  Download PPTX
+                </a>
+              )}
               <Button
                 variant="violet"
                 icon={analyzing ? undefined : 'sparkle'}

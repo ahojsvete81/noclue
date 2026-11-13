@@ -309,6 +309,16 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         if (!string.IsNullOrWhiteSpace(s.OutlineReason)) sb.AppendLine($"Why the proposal has this part: {s.OutlineReason}");
         if (!string.IsNullOrWhiteSpace(s.Instructions))
             sb.AppendLine($"INSTRUCTIONS for this part (from the bid manager / outline; follow them, they override the playbook's structure and length): {s.Instructions}");
+        if (Budget.DrafterLine(s) is { } budgetLine) sb.AppendLine(budgetLine);
+        if (s.OutputForm == OutputForm.Slides)
+            sb.AppendLine("""
+FORM: SLIDES. This part is presented (workshop / presentation), not read. Write the content as a slide deck in markdown:
+- every slide starts with "### <slide title>" (a statement, max ~8 words), nothing before the first slide;
+- per slide at most 5 bullets ("- "), each at most ~15 words, or one small table (max 5 rows x 4 columns), or 2 short sentences;
+- optionally one line "> Notes: <what the presenter says>" at the end of a slide;
+- size the deck to the time slot in the instructions (about 1 slide per 2-3 minutes); without a slot 3-6 slides.
+Checklist items, sources, placeholders and questions work as usual; keep [TBD: ...] placeholders on the slides.
+""");
         if (input.OutlineParts.Count > 0)
         {
             sb.AppendLine("Outline of this proposal (other parts; do not cover what another part covers, refer to it instead):");

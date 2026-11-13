@@ -1,10 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { outlineApi, type OutlineEditRow, type OutlineSection, type OutlineView } from '../api/outline'
+import { outlineApi, type BudgetCheck, type OutlineEditRow, type OutlineSection, type OutlineView } from '../api/outline'
 import { cx } from '../lib'
 import { Button, Card, CardHeader, Chip, ErrorBox, Icon, inputCls, Mono, Skeleton } from './ui'
 
-type Row = OutlineEditRow & { key: string; typeTitle: string; origin: string; reason: string | null; rfpRef: string | null; hasContent: boolean }
+type Row = OutlineEditRow & { key: string; typeTitle: string; origin: string; reason: string | null; rfpRef: string | null; hasContent: boolean; size: BudgetCheck | null }
+
+/** "~2.4 / 3 p." or "9 / 15 slides · 30 min"; null when there is neither content nor a budget. */
+function sizeLabel(r: Row): string | null {
+  const slides = r.outputForm === 'slides'
+  const budget = slides ? r.budgetMinutes || 0 : r.budgetPages || 0
+  const size = r.size && r.size.form === r.outputForm ? r.size : null
+  if (slides) {
+    const max = budget > 0 ? Math.max(1, Math.floor(budget / 2)) : null
+    if (size?.slides != null) return `${size.slides}${max ? ` / ${max}` : ''} slides${budget ? ` · ${budget} min` : ''}`
+    return budget ? `${budget} min slot` : null
+  }
+  if (size?.pages != null) return `~${size.pages}${budget ? ` / ${budget}` : ''} p.`
+  return budget ? `max ${budget} p.` : null
+}
 
 const statusChip: Record<string, { tone: 'neutral' | 'violet' | 'amber' | 'teal'; label: string }> = {
   none: { tone: 'neutral', label: 'Default outline' },
@@ -29,6 +43,10 @@ function toRows(v: OutlineView): Row[] {
     rfpRef: s.rfpRef,
     hasContent: s.hasContent,
     checklist: (s.extraChecklist ?? []).map((i) => (i.weight > 1 ? `!${i.text}` : i.text)),
+    outputForm: s.outputForm ?? 'document',
+    budgetPages: s.budgetPages ?? 0,
+    budgetMinutes: s.budgetMinutes ?? 0,
+    size: s.size ?? null,
   }))
 }
 
@@ -59,6 +77,7 @@ export function OutlinePanel({
   const [rows, setRows] = useState<Row[]>([])
   const [dirty, setDirty] = useState(false)
   const [instructions, setInstructions] = useState('')
+  const [pageLimit, setPageLimit] = useState(0)
   const [open, setOpen] = useState<boolean | null>(null)
   const [addType, setAddType] = useState('custom')
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -69,6 +88,7 @@ export function OutlinePanel({
     if (!v) return
     if (!dirty) setRows(toRows(v))
     if (!dirty && instructions === '' && v.instructions) setInstructions(v.instructions)
+    if (!dirty) setPageLimit(v.pageLimit ?? 0)
     if (wasRunning.current && !v.running && v.status !== 'planning') onChanged()
     wasRunning.current = v.running || v.status === 'planning'
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,10 +119,21 @@ export function OutlinePanel({
     mutationFn: (confirm: boolean) =>
       outlineApi.save(
         projectId,
-        rows.map(({ id, configKey, title, included, instructions, checklist }) => ({ id, configKey, title, included, instructions: instructions?.trim() || null, checklist })),
+        rows.map(({ id, configKey, title, included, instructions, checklist, outputForm, budgetPages, budgetMinutes }) => ({
+          id,
+          configKey,
+          title,
+          included,
+          instructions: instructions?.trim() || null,
+          checklist,
+          outputForm,
+          budgetPages: budgetPages || 0,
+          budgetMinutes: budgetMinutes || 0,
+        })),
         confirm,
         instructions.trim() || null,
         author,
+        pageLimit || 0,
       ),
     onSuccess: (view, confirm) => {
       setDirty(false)
@@ -163,7 +194,7 @@ export function OutlinePanel({
     const key = `new${Date.now()}`
     setRows((rs) => [
       ...rs.filter((r) => r.included),
-      { key, id: null, configKey: t.key, title: t.key === 'custom' ? 'New part' : t.title, included: true, instructions: null, typeTitle: t.title, origin: 'user', reason: null, rfpRef: null, hasContent: false, checklist: [] },
+      { key, id: null, configKey: t.key, title: t.key === 'custom' ? 'New part' : t.title, included: true, instructions: null, typeTitle: t.title, origin: 'user', reason: null, rfpRef: null, hasContent: false, checklist: [], outputForm: 'document', budgetPages: 0, budgetMinutes: 0, size: null },
       ...rs.filter((r) => !r.included),
     ])
     setExpanded(key)
@@ -199,6 +230,12 @@ export function OutlinePanel({
             <span key={r.key} className="rounded-md border border-line bg-sunken/50 px-2 py-1 text-[12.5px]">
               <Mono className="mr-1 text-faint">{v.sections.find((s) => s.id === r.id)?.number || i + 1}</Mono>
               {r.title}
+              {r.outputForm === 'slides' && <span className="ml-1.5 rounded bg-violet-soft px-1 text-[10.5px] font-medium text-violet">slides</span>}
+              {r.size?.over && (
+                <span className="ml-1.5 text-[11px] font-medium text-red" title={r.size.message ?? undefined}>
+                  over budget
+                </span>
+              )}
             </span>
           ))}
         </div>
@@ -235,6 +272,18 @@ export function OutlinePanel({
                         <span className="text-faint">{r.typeTitle}</span>
                         <span className="text-faint">·</span>
                         <span>{originLabel[r.origin] ?? r.origin}</span>
+                        {r.outputForm === 'slides' && <span className="rounded bg-violet-soft px-1 text-[10.5px] font-medium text-violet">slides</span>}
+                        {sizeLabel(r) && (
+                          <>
+                            <span className="text-faint">·</span>
+                            <span
+                              className={cx('font-mono', r.size?.over && r.size.form === r.outputForm ? 'font-medium text-red' : 'text-muted')}
+                              title={r.size?.message ?? 'size of the draft / budget'}
+                            >
+                              {sizeLabel(r)}
+                            </span>
+                          </>
+                        )}
                         {r.rfpRef && (
                           <>
                             <span className="text-faint">·</span>
@@ -264,6 +313,36 @@ export function OutlinePanel({
                       {expanded === r.key && (
                         <div className="mt-1.5 space-y-1.5 px-1.5 pb-1">
                           {r.reason && <div className="text-[12px] text-muted">{r.reason}</div>}
+                          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                            <span className="text-[11px] font-medium text-muted">Delivered as</span>
+                            <div className="inline-flex overflow-hidden rounded-md border border-line">
+                              {(['document', 'slides'] as const).map((f) => (
+                                <button
+                                  key={f}
+                                  type="button"
+                                  onClick={() => update(r.key, { outputForm: f })}
+                                  className={cx('cursor-pointer px-2 py-0.5', r.outputForm === f ? 'bg-violet text-white' : 'bg-surface text-muted hover:bg-sunken')}
+                                >
+                                  {f === 'document' ? 'Document' : 'Slides'}
+                                </button>
+                              ))}
+                            </div>
+                            <label className="ml-2 inline-flex items-center gap-1.5 whitespace-nowrap text-muted">
+                              {r.outputForm === 'slides' ? 'Time slot' : 'Max pages'}
+                              <input
+                                type="number"
+                                min={0}
+                                value={(r.outputForm === 'slides' ? r.budgetMinutes : r.budgetPages) || ''}
+                                onChange={(e) => {
+                                  const n = Math.max(0, Math.floor(Number(e.target.value) || 0))
+                                  update(r.key, r.outputForm === 'slides' ? { budgetMinutes: n } : { budgetPages: n })
+                                }}
+                                placeholder="–"
+                                className={cx(inputCls, '!w-16 px-2 py-0.5 text-[12px]')}
+                              />
+                              {r.outputForm === 'slides' && 'min'}
+                            </label>
+                          </div>
                           <textarea
                             value={r.instructions ?? ''}
                             onChange={(e) => update(r.key, { instructions: e.target.value })}
@@ -355,6 +434,31 @@ export function OutlinePanel({
                   })}
                 </ul>
               )}
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-faint">Length</div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+                <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted">
+                  Page limit
+                  <input
+                    type="number"
+                    min={0}
+                    value={pageLimit || ''}
+                    onChange={(e) => {
+                      setPageLimit(Math.max(0, Math.floor(Number(e.target.value) || 0)))
+                      setDirty(true)
+                    }}
+                    placeholder="none"
+                    className={cx(inputCls, '!w-20 px-2 py-0.5 text-[12px]')}
+                  />
+                </label>
+                <span className={cx('font-mono', pageLimit > 0 && v.documentPages > pageLimit ? 'font-medium text-red' : 'text-muted')}>
+                  ~{v.documentPages} p. written{pageLimit > 0 ? ` / ${pageLimit}` : ''}
+                </span>
+                {v.slideCount > 0 && <span className="font-mono text-muted">{v.slideCount} slides</span>}
+              </div>
+              {pageLimit > 0 && v.documentPages > pageLimit && <div className="mt-1 text-[12px] text-red">The written proposal is over the client's page limit.</div>}
             </div>
 
             <div>

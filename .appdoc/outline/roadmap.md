@@ -12,7 +12,7 @@ Three layers:
 3. **Outline proposal**: built from the RFP brief. Precedence: structure the RFP prescribes → bid manager's choice
    → template for the tender type → generic default.
 
-OUT-01 to OUT-05 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md](README.md)).
+OUT-01 to OUT-06 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md](README.md)).
 
 ## Decisions
 
@@ -21,18 +21,18 @@ OUT-01 to OUT-05 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md
 | OUT-D1 | Who confirms the outline? | Taken for now: anyone on the project board (no roles in the app); meant for the bid manager. |
 | OUT-D2 | Propose automatically or on demand? | Taken: automatically on the first board visit after an RFP upload; "Propose again" any time. Drafting an unconfirmed outline asks first. |
 | OUT-D3 | Several sections of the same type? | Taken: only `custom` repeats; a second solution part is a custom part. Open: is that enough? |
-| OUT-D4 | Which output forms first? | Proposal: slides for workshop-style tenders next (OUT-06), spreadsheet forms after. |
+| OUT-D4 | Which output forms first? | Taken: document and slides (OUT-06). Spreadsheet forms (commercial sheets) later, see OUT-11. |
 
 ## Phases
 
 | ID | Phase | Scope | Done when |
 |---|---|---|---|
-| OUT-06 | Output follows the outline | Export uses the outline's order, titles and forms: docx chapters; slides (pptx) when the tender is a workshop / presentation; spreadsheet when the RFP gives a commercial form. Page or time budgets from the RFP brief are checked. | Exports of both demo RFPs mirror the structure each client asked for. |
 | OUT-07 | Templates per tender type | Saved outlines: formal public RFP, private invitation with workshop, prequalification / RFI, framework agreement. A template can be saved from a finished project. | A new project of a known type starts from its template instead of the generic default. |
 | OUT-08 | Measured in the eval loop | Outline coverage (requested parts covered, nothing unrequested of size) becomes a metric of the evaluation loop ([drafting roadmap](../drafting/roadmap.md), DR-06). | The metric runs on every eval case. |
 
-Order: OUT-06 → OUT-07. OUT-08 as soon as the eval loop exists. Smaller follow-ups: OUT-09 drag and drop and
-"what changed" when re-proposing; OUT-10 section owners can suggest outline changes.
+Order: OUT-07 next. OUT-08 as soon as the eval loop exists. Smaller follow-ups: OUT-09 drag and drop and
+"what changed" when re-proposing; OUT-10 section owners can suggest outline changes; OUT-11 spreadsheet form (fill
+the client's commercial sheet, e.g. the formal demo RFP's price annex); OUT-12 pptx in the company template.
 
 ## Risks
 

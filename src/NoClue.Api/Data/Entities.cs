@@ -136,6 +136,8 @@ public class Project
     public string OutlineStatus { get; set; } = Data.OutlineStatus.None;
     /// <summary>Free-text instructions of the bid manager for the outline ("indicative offer, max 10 pages").</summary>
     public string? OutlineInstructions { get; set; }
+    /// <summary>Page limit of the written proposal (from the RFP via the outline agent, or set by the bid manager).</summary>
+    public int? PageLimit { get; set; }
     /// <summary>JSON of <c>Agents.OutlinePlan</c>: what the RFP asks to be submitted and which section covers it.</summary>
     public string? OutlinePlan { get; set; }
 }
@@ -146,6 +148,13 @@ public static class OutlineStatus
     public const string Planning = "planning";     // the outline agent is working
     public const string Proposed = "proposed";     // proposed from the RFP, waiting for the bid manager
     public const string Confirmed = "confirmed";   // confirmed; only included sections are drafted
+}
+
+public static class OutputForm
+{
+    public const string Document = "document";   // chapter of the written proposal (docx)
+    public const string Slides = "slides";       // slides of a presentation / workshop (pptx)
+    public static string Normalize(string? v) => v?.Trim().ToLowerInvariant() is "slides" or "slide" or "presentation" ? Slides : Document;
 }
 
 public static class SectionOrigin
@@ -189,6 +198,11 @@ public class Section
     public string? OutlineReason { get; set; }
     /// <summary>Checklist items this client explicitly asks for, on top of the type's checklist (keys rfp-N / user-N).</summary>
     public List<ChecklistItem> ExtraChecklist { get; set; } = [];
+    /// <summary>document | slides — how this part is delivered (see <see cref="Data.OutputForm"/>).</summary>
+    public string OutputForm { get; set; } = Data.OutputForm.Document;
+    /// <summary>Length budget from the RFP / bid manager: max pages (document) or the time slot in minutes (slides).</summary>
+    public int? BudgetPages { get; set; }
+    public int? BudgetMinutes { get; set; }
     public string FillMode { get; set; } = Data.FillMode.Generated;
     public int? OwnerExpertId { get; set; }
     public string? OwnerReason { get; set; }

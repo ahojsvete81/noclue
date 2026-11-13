@@ -71,22 +71,45 @@ stay excluded (requested parts they would cover are marked "excluded by the bid 
 - The drafter's task contains the section's title, type, RFP reference, reason and **instructions** (they override the
   playbook's structure and length), the other parts of the outline (do not duplicate them) and the inputs that are
   not part of this proposal (never refer the reader to a missing part).
-- Export (`/projects/{id}/export.docx`) contains included sections only, in outline order with the client's titles.
+- Budget lines in the drafter's task: `LENGTH BUDGET: at most N pages` (document) or `TIME SLOT: N minutes → at most
+  M content slides` (slides), see below.
+- Export contains included sections only, in outline order with the client's titles, split by output form (below).
+
+## Output form and length budgets (OUT-06)
+
+- `Section.OutputForm`: `document` (chapter of the written proposal) or `slides` (presented in a workshop /
+  presentation). The outline agent sets it per part (`form`); a person can switch it in the outline.
+- A slides part is drafted as a deck in markdown: every slide starts with `### <title>`, at most 5 short bullets or one
+  small table, optional `> Notes: …` line; size follows the time slot.
+- Budgets: `Section.BudgetPages` (document) and `Section.BudgetMinutes` (slides), `Project.PageLimit` for the whole
+  written proposal. The agent fills them only when the RFP (or the bid manager's instructions) sets them; a person can
+  edit them (0 = none). A re-proposal keeps them on parts a person edited.
+- Check ([`Budget`](../../src/NoClue.Api/Data/Budget.cs), deterministic): pages ≈ words / 400; slides = content slides
+  the pptx export makes; max slides = minutes / 2. A part is *over budget* above budget + 0.25 pages or above max
+  slides; the outline shows "~2.4 / 3 p." or "9 / 15 slides · 30 min" per part, the total "~N p. written / limit" and
+  red marks when over.
+- Export: `export.docx` holds the included **document** parts, `export.pptx`
+  ([`PptxExport`](../../src/NoClue.Api/Documents/PptxExport.cs)) the included **slides** parts (title slide, a divider
+  per part, one slide per `###` block, long lists and tables continue on "(cont.)" slides, notes as a grey footer).
+  When a project has no part of the requested form, that export contains all included parts. The board shows
+  "Download PPTX" when a part is delivered as slides.
 
 ## UI
 
 [`OutlinePanel`](../../web/src/components/OutlinePanel.tsx) on the project board
 ([`ProjectBoard`](../../web/src/pages/ProjectBoard.tsx)): proposes automatically on the first visit when an RFP is
 uploaded and nothing is decided yet; parts with checkbox, editable title, type, origin, RFP reference, reason,
-instructions and the client checklist (pencil; one item per line, `!` = mandatory; "+N client items" in the
+form (Document / Slides) with page or time budget, size of the draft against it, instructions and the client checklist (pencil; one item per line, `!` = mandatory; "+N client items" in the
 row), move up / down, delete for empty custom parts; "Add part" from the library or custom;
-"Not in this proposal" list; right column "What the RFP asks for" with the covering part; outline instructions and
+"Not in this proposal" list; right column "Length" (page limit, estimated written pages, slide count), "What the RFP
+asks for" with the covering part; outline instructions and
 "Propose again"; Save / Confirm. The section table shows included sections only. API client:
 [`api/outline.ts`](../../web/src/api/outline.ts).
 
 ## Limits
 
-- Output form is docx only (no slides or spreadsheets yet, OUT-06).
+- No spreadsheet form yet (commercial forms such as an Excel price sheet stay a document part with instructions).
+- Page estimate is words-based; images and layout of the final docx are not measured.
 - Reordering is by buttons, not drag and drop.
 
 Roadmap: [roadmap.md](roadmap.md).

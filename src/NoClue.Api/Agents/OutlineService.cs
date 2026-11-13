@@ -128,7 +128,7 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
             // Items follow at once (states of existing keys kept), so readiness shows what this client still misses.
             Outline.SyncItems(s, Outline.EffectiveChecklist(cfg, s));
             if (s.Status is not (SectionStatus.Pending or SectionStatus.Drafting)) Readiness.Apply(s);
-            if (!userEdited) s.Origin = SectionOrigin.Rfp;
+            if (!userEdited) { s.Origin = SectionOrigin.Rfp; s.OutputForm = ps.Form; s.BudgetPages = ps.Pages; s.BudgetMinutes = ps.Minutes; }
             ps.SectionId = s.Id == 0 ? null : s.Id;
         }
         foreach (var rp in plan.RequestedParts.Where(r => skipped.Contains(r.SectionIndex)))
@@ -154,6 +154,7 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
             s.Order = 100 + nextOrder++;
         }
         Outline.Renumber(sections);
+        if (plan.PageLimit is { } limit) project.PageLimit = limit;
         project.OutlineStatus = OutlineStatus.Proposed;
     }
 
@@ -196,6 +197,10 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
             s.Included = r.Included ?? true;
             s.Order = i;
             if (r.Checklist is not null && SetChecklist(s, r.Checklist, library.First(c => c.Key == s.ConfigKey))) changed = true;
+            if (r.OutputForm is not null && OutputForm.Normalize(r.OutputForm) != s.OutputForm) { s.OutputForm = OutputForm.Normalize(r.OutputForm); changed = true; }
+            // budgets: null = unchanged, 0 = none
+            if (r.BudgetPages is { } bp && (bp > 0 ? bp : (int?)null) != s.BudgetPages) { s.BudgetPages = bp > 0 ? bp : null; changed = true; }
+            if (r.BudgetMinutes is { } bm && (bm > 0 ? bm : (int?)null) != s.BudgetMinutes) { s.BudgetMinutes = bm > 0 ? bm : null; changed = true; }
             if (changed || r.Id is null) s.Origin = SectionOrigin.User;
             if (s.ConfigKey == Outline.CustomKey && s.Included && string.IsNullOrWhiteSpace(s.Instructions))
                 return $"custom part '{s.Title}' needs instructions saying what it must contain";
@@ -220,6 +225,7 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
         foreach (var t in await db.Tasks.Where(t => t.ProjectId == project.Id && excludedIds.Contains(t.SectionId) && t.Status == "open").ToListAsync())
             t.Status = "done";
 
+        if (req.PageLimit is { } pl) project.PageLimit = pl > 0 ? pl : null;
         if (req.Instructions is not null) project.OutlineInstructions = string.IsNullOrWhiteSpace(req.Instructions) ? null : req.Instructions.Trim();
         if (req.Confirm == true) project.OutlineStatus = OutlineStatus.Confirmed;
         else if (project.OutlineStatus == OutlineStatus.None) project.OutlineStatus = OutlineStatus.Proposed;

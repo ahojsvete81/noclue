@@ -2,8 +2,14 @@
 
 Backend: `src/NoClue.Api` (.NET 10 Minimal API), `http://localhost:5080`, all routes under `/api`.
 JSON is camelCase. Entity shapes are in `src/NoClue.Api/Data/Entities.cs` and are returned as-is unless a
-view shape is described below. No auth: the web app sends the acting person's name as `author` /
+view shape is described below. No user accounts: the web app sends the acting person's name as `author` /
 `uploadedBy` (persona switcher).
+
+Access gate (`Endpoints/AccessGate.cs`): one shared password in configuration `Access:Password`
+(`appsettings.Local.json` locally, app setting `Access__Password` on Azure, never in git). `POST /auth/login
+{ password }` sets an auth cookie, `POST /auth/logout` clears it, `GET /auth/me` → `{ enabled, authenticated }`.
+With the gate on, every `/api` route except `/auth/*` and `/health` answers 401 without the cookie. Without a
+configured password the gate is open in Development and closed elsewhere.
 
 ## Ownership (who writes which files)
 
@@ -48,7 +54,8 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | POST | `/projects/{id}/files` | multipart `file`, `uploadedBy` | `FileSummary`; kind `rfp`; text extracted (pdf, docx, xlsx, csv, txt, md; each PDF page or spreadsheet sheet starts with `[page N]`) |
 | DELETE | `/projects/{id}/files/{fileId}` | – | 204 |
 | GET | `/projects/{id}/events?after={lastId}` | – | `AgentEvent[]` with id > after, ascending, max 200 |
-| GET | `/projects/{id}/export.docx` | – | DOCX of the whole proposal (sections in order, title + content) |
+| GET | `/projects/{id}/export.docx` | – | DOCX of the included `document` parts in outline order (all included parts when none is a document) |
+| GET | `/projects/{id}/export.pptx` | – | PPTX (16:9) of the included `slides` parts: title slide, divider per part, one slide per `###` block (all included parts when none is slides) |
 | GET | `/sections/{id}` | – | `SectionDetail` |
 | PUT | `/sections/{id}/content` | `{ content, author }` | manual edit by the expert; `version++`; event |
 | POST | `/sections/{id}/files` | multipart `file`, `uploadedBy` | `FileSummary`; kind `material`, `sectionId` set; event |
@@ -87,9 +94,9 @@ Which parts a proposal has. Every standard section type has one `Section` per pr
 
 | Method | Route | Body | Returns / effect |
 |---|---|---|---|
-| GET | `/projects/{id}/outline` | – | `OutlineView { projectId, status, running, instructions, plan, sections[], types[] }`; each section has `extraChecklist[]` (client-specific items `{ key, text, weight }`, keys `rfp-N` / `user-N`). `status`: `none` (default outline) · `planning` · `proposed` · `confirmed`. `plan.requestedParts[]`: what the RFP asks to be submitted, with the covering `sectionId` or a `note`. Adds a not-included section for every library type the project lacks. |
+| GET | `/projects/{id}/outline` | – | `OutlineView { projectId, status, running, instructions, plan, sections[], types[] }`; each section has `extraChecklist[]` (client-specific items `{ key, text, weight }`, keys `rfp-N` / `user-N`), `outputForm` (`document` · `slides`), `budgetPages?`, `budgetMinutes?`, `contentLength` and `size` (`BudgetCheck { form, pages?, slides?, budgetPages?, budgetMinutes?, maxSlides?, over, message? }`). View-level `pageLimit?`, `documentPages` (estimate of the included document parts), `slideCount`. `status`: `none` (default outline) · `planning` · `proposed` · `confirmed`. `plan.requestedParts[]`: what the RFP asks to be submitted, with the covering `sectionId` or a `note`. Adds a not-included section for every library type the project lacks. |
 | POST | `/projects/{id}/outline/propose` | `{ instructions?, author? }` | 202 `{ started }`. Background: RFP brief (reused when fresh) → outline planner → sections included/excluded, ordered, client-facing `title`, `rfpRef`, `outlineReason`, `instructions`; `status = proposed`. Each part also gets client-specific checklist items (what this client explicitly asks to see there); items join the section's checklist at once and readiness is recomputed. A re-proposal keeps the current outline and changes only what instructions or new RFP content require; an item with unchanged text keeps its key and state. Sections edited by a person (`origin = user`) keep their title, instructions and items; sections a person excluded stay excluded. 409 while the analysis runs. |
-| PUT | `/projects/{id}/outline` | `{ sections: [{ id?, configKey, title, included, instructions, checklist? }], confirm?, instructions?, author? }` | `OutlineView`. The list is the new order; a row without `id` creates a section (`custom` needs `instructions`); standard sections missing from the list are excluded, empty custom ones deleted. Open tasks of excluded sections are closed. `checklist` (texts, `!` prefix = weight 2; omit = unchanged) replaces the client-specific items; unchanged texts keep their key and state, items and readiness update at once. `confirm: true` → `status = confirmed`. 400 with `message` on invalid input, 409 while an agent works. |
+| PUT | `/projects/{id}/outline` | `{ sections: [{ id?, configKey, title, included, instructions, checklist?, outputForm?, budgetPages?, budgetMinutes? }], confirm?, instructions?, author?, pageLimit? }` | `OutlineView`. The list is the new order; a row without `id` creates a section (`custom` needs `instructions`); standard sections missing from the list are excluded, empty custom ones deleted. Open tasks of excluded sections are closed. `checklist` (texts, `!` prefix = weight 2; omit = unchanged) replaces the client-specific items; unchanged texts keep their key and state, items and readiness update at once. `outputForm`, `budgetPages`, `budgetMinutes`, `pageLimit`: omit = unchanged, `0` = no budget. `confirm: true` → `status = confirmed`. 400 with `message` on invalid input, 409 while an agent works. |
 
 ### Answer review (agents track)
 

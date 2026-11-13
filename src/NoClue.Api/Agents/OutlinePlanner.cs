@@ -10,6 +10,8 @@ public sealed class OutlinePlan
     public List<PlannedSection> Sections { get; set; } = [];
     public List<RequestedPart> RequestedParts { get; set; } = [];
     public string Notes { get; set; } = "";
+    /// <summary>Page limit of the whole written proposal when the RFP sets one.</summary>
+    public int? PageLimit { get; set; }
     public string? Instructions { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
@@ -31,6 +33,9 @@ public sealed class PlannedSection
     public string? RfpRef { get; set; }
     public string? Instructions { get; set; }
     public List<string> CoversCriteria { get; set; } = [];
+    public string Form { get; set; } = OutputForm.Document;
+    public int? Pages { get; set; }
+    public int? Minutes { get; set; }
     /// <summary>What this client explicitly asks to see in this part beyond the type's checklist.</summary>
     public List<PlannedItem> Checklist { get; set; } = [];
     public int? SectionId { get; set; }   // set when applied
@@ -72,6 +77,16 @@ Rules
   30-minute agenda item", "pilot scope only"); omit when there is nothing specific.
 - coversCriteria: the IDs of the evaluation criteria (C1, C2, ...) this part earns points for. Every criterion must be
   covered by at least one part.
+- form: "slides" when the client wants this part presented (workshop, presentation, pitch, agenda item with a time slot),
+  otherwise "document" (written proposal, offer, forms). A workshop tender usually has most parts as slides and the
+  formal documents (offer, contract papers, compliance answers, company data) as document.
+- No parts for agenda items without vendor content (breaks, lunch, client-led internal discussion); mention them in
+  notes instead.
+- pages / minutes: the length budget of this part when the RFP (or the bid manager) sets one: pages for a document part
+  ("max. 2 pages"), minutes for a presented part (agenda slot 10:30–11:00 → 30). Omit when nothing is set; never guess.
+  When several parts share one agenda slot, split its minutes between them (their sum equals the slot). Never give a
+  part the length of the whole event; the minutes of all parts together must fit the presentation time.
+- pageLimit: the page limit of the whole written proposal when the RFP sets one; omit otherwise.
 - checklist: the concrete things THIS client explicitly asks to see in this part that the type's standard checklist
   (shown in the library) does not already name, e.g. "Umsatz 2024 und 2025", "Partner status Microsoft / Qlik / Theobald",
   "CV of the security lead with Czech language", "fixed monthly support fee for 24 months". Short, specific, in the
@@ -90,13 +105,16 @@ Then call submit_outline once.
  "sections":{"type":"array","items":{"type":"object","properties":{
    "type":{"type":"string","description":"section type key from the library"},
    "title":{"type":"string"},"reason":{"type":"string"},"rfpRef":{"type":"string"},"instructions":{"type":"string"},
+   "form":{"type":"string","enum":["document","slides"]},
+   "pages":{"type":"integer"},"minutes":{"type":"integer"},
    "coversCriteria":{"type":"array","items":{"type":"string"}},
    "checklist":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"weight":{"type":"integer"}},"required":["text"]}}},
    "required":["type","title","reason"]}},
  "requestedParts":{"type":"array","items":{"type":"object","properties":{
    "part":{"type":"string"},"rfpRef":{"type":"string"},"sectionIndex":{"type":"integer"},"note":{"type":"string"}},
    "required":["part","sectionIndex"]}},
- "notes":{"type":"string"}},
+ "notes":{"type":"string"},
+ "pageLimit":{"type":"integer"}},
  "required":["sections","requestedParts","notes"]}
 """;
 
@@ -154,10 +172,10 @@ Then call submit_outline once.
         var proposedBefore = current.Where(s => s.Included && s.Origin != SectionOrigin.Default).OrderBy(s => s.Order).ToList();
         if (proposedBefore.Count > 0)
         {
-            sb.AppendLine("CURRENT OUTLINE (proposed earlier; experts may already work on it). Keep it — same parts, order, titles and " +
+            sb.AppendLine("CURRENT OUTLINE (proposed earlier; experts may already work on it). Keep it — same parts, order, titles, forms and " +
                           "checklist texts — and change only what the bid manager's instructions or RFP content it misses require. Say what you changed in notes:");
             foreach (var s in proposedBefore)
-                sb.AppendLine($"- {s.ConfigKey} · \"{s.Title}\"{(s.RfpRef is null ? "" : " · " + s.RfpRef)}" +
+                sb.AppendLine($"- {s.ConfigKey} · \"{s.Title}\" · {s.OutputForm}{(Budget.Label(s) is { } bl ? " · " + bl : "")}{(s.RfpRef is null ? "" : " · " + s.RfpRef)}" +
                               (s.ExtraChecklist.Count == 0 ? "" : " · checklist: " + string.Join("; ", s.ExtraChecklist.Select(i => (i.Weight > 1 ? "!" : "") + i.Text))));
             sb.AppendLine();
         }
@@ -178,9 +196,20 @@ Then call submit_outline once.
         return run.Finished ? result : null;
     }
 
+    /// <summary>A positive integer property (also accepted as a numeric string), null when missing, zero or above max.</summary>
+    internal static int? PositiveInt(JsonElement el, string name, int max)
+    {
+        if (!el.TryGetProperty(name, out var v)) return null;
+        int n;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out n)) { }
+        else if (v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString(), out n)) { }
+        else return null;
+        return n > 0 && n <= max ? n : null;
+    }
+
     private static OutlinePlan Validate(JsonElement a, List<SectionConfig> library, List<BriefCriterion> criteria, List<string> errors)
     {
-        var plan = new OutlinePlan { Notes = AgentLoop.Str(a, "notes").Trim() };
+        var plan = new OutlinePlan { Notes = AgentLoop.Str(a, "notes").Trim(), PageLimit = PositiveInt(a, "pageLimit", 2000) };
         if (a.TryGetProperty("sections", out var arr) && arr.ValueKind == JsonValueKind.Array)
             foreach (var el in arr.EnumerateArray())
             {
@@ -195,6 +224,9 @@ Then call submit_outline once.
                     Reason = AgentLoop.Str(el, "reason").Trim(),
                     RfpRef = AgentLoop.Str(el, "rfpRef").Trim() is { Length: > 0 } r ? r : null,
                     Instructions = AgentLoop.Str(el, "instructions").Trim() is { Length: > 0 } ins ? ins : null,
+                    Form = OutputForm.Normalize(AgentLoop.Str(el, "form")),
+                    Pages = PositiveInt(el, "pages", 500),
+                    Minutes = PositiveInt(el, "minutes", 600),
                 };
                 if (el.TryGetProperty("coversCriteria", out var cc) && cc.ValueKind == JsonValueKind.Array)
                     ps.CoversCriteria = cc.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.Trim().ToUpperInvariant()).ToList();

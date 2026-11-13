@@ -22,6 +22,25 @@ export interface OutlineSection {
   hasContent: boolean
   /** What this client explicitly asks for in this part, on top of the type's checklist (keys rfp-N / user-N). */
   extraChecklist: { key: string; text: string; weight: number }[]
+  outputForm: OutputForm
+  contentLength: number
+  budgetPages: number | null
+  budgetMinutes: number | null
+  size: BudgetCheck
+}
+
+export type OutputForm = 'document' | 'slides'
+
+/** Size of a part against its budget (backend Data/Budget.cs). */
+export interface BudgetCheck {
+  form: OutputForm
+  pages: number | null
+  slides: number | null
+  budgetPages: number | null
+  budgetMinutes: number | null
+  maxSlides: number | null
+  over: boolean
+  message: string | null
 }
 
 export interface OutlineType {
@@ -54,6 +73,11 @@ export interface OutlineView {
   plan: OutlinePlan | null
   sections: OutlineSection[]
   types: OutlineType[]
+  /** Page limit of the written proposal, null = none. */
+  pageLimit: number | null
+  /** Estimated pages of the included document parts. */
+  documentPages: number
+  slideCount: number
 }
 
 export interface OutlineEditRow {
@@ -64,12 +88,16 @@ export interface OutlineEditRow {
   instructions: string | null
   /** Client-specific checklist as texts; a leading "!" means mandatory (weight 2). */
   checklist?: string[]
+  outputForm?: OutputForm
+  /** 0 = no budget */
+  budgetPages?: number
+  budgetMinutes?: number
 }
 
 export const outlineApi = {
   get: (projectId: number) => request<OutlineView>('GET', `/projects/${projectId}/outline`),
   propose: (projectId: number, instructions: string | null, author: string) =>
     request<{ started: boolean; reason?: string }>('POST', `/projects/${projectId}/outline/propose`, { instructions, author }),
-  save: (projectId: number, sections: OutlineEditRow[], confirm: boolean, instructions: string | null, author: string) =>
-    request<OutlineView>('PUT', `/projects/${projectId}/outline`, { sections, confirm, instructions, author }),
+  save: (projectId: number, sections: OutlineEditRow[], confirm: boolean, instructions: string | null, author: string, pageLimit: number) =>
+    request<OutlineView>('PUT', `/projects/${projectId}/outline`, { sections, confirm, instructions, author, pageLimit }),
 }

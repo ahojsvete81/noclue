@@ -40,6 +40,8 @@ public static class Seed
             ALTER TABLE dbo.Projects ADD OutlineStatus nvarchar(max) NOT NULL CONSTRAINT DF_Projects_OutlineStatus DEFAULT N'none';
         IF COL_LENGTH('dbo.Projects', 'OutlineInstructions') IS NULL
             ALTER TABLE dbo.Projects ADD OutlineInstructions nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Projects', 'PageLimit') IS NULL
+            ALTER TABLE dbo.Projects ADD PageLimit int NULL;
         IF COL_LENGTH('dbo.Projects', 'OutlinePlan') IS NULL
             ALTER TABLE dbo.Projects ADD OutlinePlan nvarchar(max) NULL;
         IF COL_LENGTH('dbo.Sections', 'Included') IS NULL
@@ -52,6 +54,12 @@ public static class Seed
             ALTER TABLE dbo.Sections ADD RfpRef nvarchar(max) NULL;
         IF COL_LENGTH('dbo.Sections', 'OutlineReason') IS NULL
             ALTER TABLE dbo.Sections ADD OutlineReason nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Sections', 'OutputForm') IS NULL
+            ALTER TABLE dbo.Sections ADD OutputForm nvarchar(max) NOT NULL CONSTRAINT DF_Sections_OutputForm DEFAULT N'document';
+        IF COL_LENGTH('dbo.Sections', 'BudgetPages') IS NULL
+            ALTER TABLE dbo.Sections ADD BudgetPages int NULL;
+        IF COL_LENGTH('dbo.Sections', 'BudgetMinutes') IS NULL
+            ALTER TABLE dbo.Sections ADD BudgetMinutes int NULL;
         IF COL_LENGTH('dbo.Sections', 'ExtraChecklist') IS NULL
             ALTER TABLE dbo.Sections ADD ExtraChecklist nvarchar(max) NOT NULL CONSTRAINT DF_Sections_ExtraChecklist DEFAULT N'[]';
         IF COL_LENGTH('dbo.SectionConfigs', 'DefaultIncluded') IS NULL

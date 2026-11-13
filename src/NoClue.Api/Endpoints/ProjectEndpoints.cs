@@ -81,15 +81,31 @@ public static class ProjectEndpoints
         {
             var project = await db.Projects.FindAsync(id);
             if (project is null) return Results.NotFound();
-            var sections = await db.Sections.Where(s => s.ProjectId == id && s.Included).OrderBy(s => s.Order).ThenBy(s => s.Id).ToListAsync();
-            var bytes = DocxExport.Build(project, sections);
-            var name = string.Concat((project.Name.Length > 0 ? project.Name : "proposal")
-                .Select(ch => Path.GetInvalidFileNameChars().Contains(ch) || ch == '"' ? '_' : ch));
-            return Results.File(bytes, DocxExport.ContentType, $"{name}.docx");
+            var bytes = DocxExport.Build(project, await ExportSectionsAsync(db, id, OutputForm.Document));
+            return Results.File(bytes, DocxExport.ContentType, $"{FileStem(project)}.docx");
+        });
+
+        api.MapGet("/projects/{id:int}/export.pptx", async (NoClueDb db, int id) =>
+        {
+            var project = await db.Projects.FindAsync(id);
+            if (project is null) return Results.NotFound();
+            var bytes = PptxExport.Build(project, await ExportSectionsAsync(db, id, OutputForm.Slides));
+            return Results.File(bytes, PptxExport.ContentType, $"{FileStem(project)}.pptx");
         });
 
         return api;
     }
+
+    /// <summary>Included sections of the given output form, in outline order; all included ones when none has that form.</summary>
+    private static async Task<List<Section>> ExportSectionsAsync(NoClueDb db, int projectId, string form)
+    {
+        var included = await db.Sections.Where(s => s.ProjectId == projectId && s.Included).OrderBy(s => s.Order).ThenBy(s => s.Id).ToListAsync();
+        var ofForm = included.Where(s => s.OutputForm == form).ToList();
+        return ofForm.Count > 0 ? ofForm : included;
+    }
+
+    private static string FileStem(Project project) => string.Concat((project.Name.Length > 0 ? project.Name : "proposal")
+        .Select(ch => Path.GetInvalidFileNameChars().Contains(ch) || ch == '"' ? '_' : ch));
 
     /// <summary>Creates a project with one Section per SectionConfig (checklist items Missing) and logs it. Shared by POST /projects and the seed.</summary>
     internal static async Task<Project> CreateProjectAsync(NoClueDb db, CreateProjectRequest req)

@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2026-11-13 — output follows the outline: slides, pptx export, length budgets (OUT-06)
+- **Why:** workshop-style tenders are presented, not read; formal RFPs set page limits. The export has to mirror the
+  form each client asked for, and the size has to fit the client's limits.
+- **What:**
+  - `Section.OutputForm` (`document` | `slides`), `Section.BudgetPages / BudgetMinutes`, `Project.PageLimit` (columns
+    added on startup). The outline agent sets form and budgets per part and the page limit of the written proposal;
+    parts sharing one agenda slot split its minutes; no parts for breaks or client-led agenda items.
+  - Drafter: slides parts are written as a markdown deck (`### slide`, ≤ 5 bullets or one small table, `> Notes:`),
+    budget line in the task (`LENGTH BUDGET` / `TIME SLOT`).
+  - [`Budget`](../../src/NoClue.Api/Data/Budget.cs): pages ≈ words / 400, max slides = minutes / 2, over-budget flag.
+  - [`PptxExport`](../../src/NoClue.Api/Documents/PptxExport.cs) + `GET /projects/{id}/export.pptx` (slides parts);
+    `export.docx` now holds the document parts (all parts when the project has none of that form).
+  - Outline API/UI: form toggle and budget per part, size against budget, "Length" block with page limit and
+    estimated written pages, "Download PPTX" on the board when a part is slides.
+- **Verified** (separate local instance and database):
+  - DWH/BI pilot case (workshop): 8 of 11 parts proposed as slides with agenda time slots, offer, company data and
+    requirement answers as documents; drafted decks all within their slot (5/7 … 14/15 slides); PPTX of 78 slides
+    opens in PowerPoint without repair, dividers, bullet slides, tables with "(cont.)" and notes footer checked on
+    rendered slides; DOCX holds only the 3 document parts.
+  - formal demo RFP: all 13 parts documents, page limit 60 taken from the RFP; draft ~23 pages; DOCX unchanged.
+  - first proposal on the pilot copy made a "Pause" part and gave two parts the same 20-minute slot and one part the
+    whole 180 minutes; after the prompt rules a fresh copy split the slots (20 → 10+5+5, 25 → 15+10, 20 → 12+8;
+    125 vendor minutes + welcome, break and questions = 180) and left the break out.
+  - PUT round trip: form switch, budgets, page limit, over-budget flag ("~3.1 pages, budget 2"), reset with 0.
+  - API and web build (`tsc -b` clean); outline UI checked on headless Chrome screenshots.
+- **Impact:** new columns `Sections.OutputForm`, `Sections.BudgetPages`, `Sections.BudgetMinutes`,
+  `Projects.PageLimit`. Existing sections are `document` without budgets until the outline is re-proposed.
+
 ## 2026-11-13 — client-specific checklist items, stable re-proposals (OUT-05)
 - **Why:** readiness and questions should measure what *this* client asks for, not only generic items per type; a
   re-proposal must not throw away the bid manager's decisions or the experts' progress.

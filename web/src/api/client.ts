@@ -125,6 +125,7 @@ export const api = {
   deleteFile: (id: number, fileId: number) => del(`/projects/${id}/files/${fileId}`),
   events: (id: number, after: number) => get<AgentEvent[]>(`/projects/${id}/events?after=${after}`),
   exportDocxUrl: (id: number) => `${BASE}/projects/${id}/export.docx`,
+  exportPptxUrl: (id: number) => `${BASE}/projects/${id}/export.pptx`,
   analyzeProject: (id: number) => post<AnalyzeResult>(`/projects/${id}/analyze`),
 
   // Sections
