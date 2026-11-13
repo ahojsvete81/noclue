@@ -1,0 +1,25 @@
+ID;Oblast;Priorita;Požadavek
+POZ-01;Zdroje dat;MUST;Napojení ERP Helios Green (MS SQL Server, on-premise) s denní aktualizací dat do 6:00.
+POZ-02;Zdroje dat;MUST;Načítání nočních CSV exportů pokladního systému (cca 45 000 účtenek denně) včetně kontroly úplnosti.
+POZ-03;Zdroje dat;SHOULD;Napojení výrobní evidence (Excel/Access) jednoho provozu v pilotu, ostatní provozy ve 2. fázi.
+POZ-04;Zdroje dat;MUST;Osobní údaje zaměstnanců se do datového skladu nenačítají; mzdová data pouze agregovaně po střediscích.
+POZ-05;Datový model;MUST;Jednotný model prodejů, výroby, odpisů a marže s jednou definicí marže pro celou firmu.
+POZ-06;Datový model;MUST;Historie dat nejméně 3 roky zpětně (od 1. 1. 2024), pokud ji zdrojové systémy obsahují.
+POZ-07;Datový model;SHOULD;Napojení dat o počasí (veřejný zdroj) pro analýzu prodejů podle počasí.
+POZ-08;Reporting;MUST;Report denních prodejů po prodejnách a výrobcích, dostupný v 7:00 následujícího dne.
+POZ-09;Reporting;MUST;Report odpisů neprodaného zboží po prodejnách a výrobcích.
+POZ-10;Reporting;MUST;Report marže po výrobcích a zákaznických kanálech (prodejny, řetězce).
+POZ-11;Reporting;SHOULD;Report plnění výrobního plánu provozu Valašské Meziříčí.
+POZ-12;Reporting;MUST;Měsíční přehled pro vedení (tržby, marže, odpisy, náklady na suroviny a energie).
+POZ-13;Reporting;SHOULD;Mobilní zobrazení reportů pro vedoucí prodejen.
+POZ-14;Technologie;MUST;Řešení v Microsoft Azure s uložením dat v EU, reporting v Power BI.
+POZ-15;Technologie;MUST;Přihlašování přes stávající Microsoft Entra ID (M365), řízení přístupu podle rolí a středisek.
+POZ-16;Technologie;SHOULD;Datový sklad postavený na standardních službách (bez vlastního vývoje, který by vyžadoval specialistu dodavatele).
+POZ-17;Provoz;MUST;Dostupnost reportingu 99 % v pracovní době (6:00–20:00, pondělí–sobota).
+POZ-18;Provoz;MUST;Monitoring nočního načítání a upozornění e-mailem při chybě do 7:00.
+POZ-19;Provoz;SHOULD;Měsíční provozní náklady Azure a Power BI pro pilot do 25 000 Kč bez DPH.
+POZ-20;Projekt;MUST;Pilot dokončen do 31. 8. 2027, zaškolení 6 klíčových uživatelů v češtině.
+POZ-21;Projekt;MUST;Dokumentace datového modelu a provozní příručka v češtině.
+POZ-22;Projekt;SHOULD;Předání znalostí tak, aby jednoduché úpravy reportů zvládl interní controlling sám.
+POZ-23;Bezpečnost;MUST;Šifrování dat při přenosu i uložení, zálohování s obnovou do 24 hodin.
+POZ-24;Bezpečnost;SHOULD;Auditní záznam přístupů k reportům s finančními daty.
