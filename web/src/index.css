@@ -299,3 +299,20 @@ body {
   0%, 30% { background: color-mix(in srgb, var(--violet) 14%, transparent); }
   100% { background: transparent; }
 }
+
+/* ---------- Sign-in screen (components/AuthGate.tsx) ---------- */
+.signin-bg {
+  background:
+    radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb, var(--violet) 8%, transparent), transparent 70%),
+    radial-gradient(900px 500px at 50% 110%, color-mix(in srgb, var(--amber) 8%, transparent), transparent 70%),
+    var(--bg, var(--sunken));
+}
+.signin-orb { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: 0.45; pointer-events: none; }
+.signin-orb-a { width: 420px; height: 420px; left: calc(50% - 460px); top: 12%; background: color-mix(in srgb, var(--teal) 40%, transparent); animation: signin-drift 18s ease-in-out infinite; }
+.signin-orb-b { width: 380px; height: 380px; left: calc(50% + 80px); bottom: 8%; background: color-mix(in srgb, #febf10 45%, transparent); animation: signin-drift 22s ease-in-out -6s infinite reverse; }
+.signin-card { animation: signin-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes signin-in { from { opacity: 0; transform: translateY(14px) scale(0.98) } to { opacity: 1; transform: none } }
+@keyframes signin-drift { 0%, 100% { transform: translate(0, 0) } 50% { transform: translate(30px, -24px) } }
+@media (prefers-reduced-motion: reduce) {
+  .signin-card, .signin-orb { animation: none; }
+}

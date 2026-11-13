@@ -10,6 +10,7 @@ builder.Services.AddDbContext<NoClueDb>(o => o.UseSqlServer(builder.Configuratio
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
 builder.Services.AddCoreServices();                          // Endpoints/CoreServices.cs  (core API track)
 builder.Services.AddAgentServices(builder.Configuration);    // Agents/AgentServices.cs    (agents track)
+builder.Services.AddAccessGate();                            // Endpoints/AccessGate.cs    (shared access password)
 
 var app = builder.Build();
 
@@ -21,9 +22,15 @@ using (var scope = app.Services.CreateScope())
 
 app.UseDefaultFiles();
 app.UseStaticFiles();   // built web app (web/dist) can be copied to wwwroot for a single-process demo
+app.UseAuthentication();
+app.UseAuthorization();
 
+// The SPA shell is public (it holds no data); every /api endpoint sits behind the access password.
+var gated = AccessGate.Enabled(app.Configuration, app.Environment);
 var api = app.MapGroup("/api");
-api.MapGet("/health", () => Results.Ok(new { ok = true }));
+if (gated) api.RequireAuthorization();
+api.MapAccessEndpoints(gated);
+api.MapGet("/health", () => Results.Ok(new { ok = true })).AllowAnonymous();
 api.MapPost("/admin/reset", async (NoClueDb db, IWebHostEnvironment env) =>
 {
     await Seed.EnsureAsync(db, env.ContentRootPath, reset: true);

@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { cx } from '../lib'
 import { BID_OWNER, usePersona } from '../persona'
 import { ArdelinLogo } from './ArdelinLogo'
+import { useAuth } from './AuthGate'
 import { Avatar, Icon } from './ui'
 
 const nav = [
@@ -12,6 +13,7 @@ const nav = [
 
 export function Header() {
   const { persona, setPersona, experts } = usePersona()
+  const auth = useAuth()
   const value = persona.expertId ? String(persona.expertId) : 'owner'
 
   return (
@@ -74,6 +76,17 @@ export function Header() {
               </optgroup>
             </select>
           </label>
+          {auth.enabled && (
+            <button
+              type="button"
+              onClick={auth.signOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="grid size-9 cursor-pointer place-items-center rounded-full text-faint transition hover:bg-sunken hover:text-fg"
+            >
+              <Icon name="logout" />
+            </button>
+          )}
         </div>
       </div>
     </header>

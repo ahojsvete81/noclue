@@ -21,6 +21,7 @@ import type {
 } from './types'
 
 const BASE = '/api'
+export const UNAUTHORIZED = 'noclue:unauthorized'
 
 /** Backend builds may omit fields (e.g. decisionItems); fill every list so the UI can rely on them. */
 function normRule<T extends Partial<RoutingRule>>(r: T | null | undefined): T & RoutingRule {
@@ -70,6 +71,8 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   }
 
   if (!res.ok) {
+    // session expired / not signed in: the AuthGate listens and shows the sign-in screen
+    if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(UNAUTHORIZED))
     let message = `${res.status} ${res.statusText}`
     try {
       const text = await res.text()
@@ -106,6 +109,11 @@ function upload(path: string, file: File, uploadedBy: string) {
 
 export const api = {
   health: () => get<{ ok: boolean }>('/health'),
+
+  // Access gate (one shared password, no user name)
+  authMe: () => get<{ enabled: boolean; authenticated: boolean }>('/auth/me'),
+  login: (password: string) => post<{ authenticated: boolean }>('/auth/login', { password }),
+  logout: () => post<{ authenticated: boolean }>('/auth/logout'),
   llmPing: () => get<LlmPing>('/llm/ping'),
 
   // Projects
