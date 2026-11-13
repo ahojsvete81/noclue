@@ -137,6 +137,17 @@ export interface SectionQuestion {
   patchId?: number | null
   /** Id of the question this one follows up */
   followUpOf?: string | null
+  // ---- closed-form questions (workspace W3, .appdoc/workspace/README.md); missing on older backends = 'text'
+  kind?: 'text' | 'confirm' | 'choice' | 'number' | 'upload' | string
+  /** for 'choice' */
+  options?: string[]
+  /** AI's proposed answer (confirm / number / choice) */
+  suggestion?: string | null
+  suggestionSource?: SourceRef | null
+  /** for 'number' ("%", "EUR / month", "MD") */
+  unit?: string | null
+  /** impact on the section's score / readiness; top 3 are shown first */
+  points?: number
 }
 
 export type AnswerVerdict = 'pending' | 'used' | 'insufficient' | 'conflict'
