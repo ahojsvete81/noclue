@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Builds the web app + API and deploys them as one zip to the Azure web app (code only, no infra, DB untouched).
 # Usage (Git Bash, logged in with `az login`):  ./deploy/deploy.sh
+# Other environment: RG=NoClue-v2 APP=noclue-v2-vv62y ./deploy/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-RG=NoClue
-APP=noclue-bycuo
+RG=${RG:-NoClue}
+APP=${APP:-noclue-bycuo}
 
 # npm ci deletes node_modules, which fails while a Vite dev server holds native modules; install only when missing
 (cd web && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build)
