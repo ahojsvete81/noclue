@@ -1,0 +1,78 @@
+[
+  {
+    "key": "formal-rfp",
+    "title": "Formal public RFP",
+    "tenderType": "formal-rfp",
+    "description": "Written proposal for a formal (public) tender: eligibility and qualification evidence, an answer to every requirement, the client's price form and contract deviations. Follow the chapter order the RFP prescribes.",
+    "parts": [
+      { "type": "cover-letter", "title": "Cover letter", "form": "document", "instructions": "One page, signed by an authorised representative; confirms the offer is binding for the validity period the RFP sets." },
+      { "type": "executive-summary", "title": "Executive summary", "form": "document", "instructions": "Answer the evaluation criteria in their order and weight; no new facts that are not in the later chapters." },
+      { "type": "company-profile", "title": "Qualification and eligibility", "form": "document", "instructions": "Evidence for every qualification criterion of the RFP in its order: registration, turnover, certificates, insurance, statutory declarations.", "checklist": [ "!Evidence for each qualification criterion of the RFP", "Valid certificates (e.g. ISO 9001 / 27001) with expiry dates" ] },
+      { "type": "understanding", "title": "Understanding of the assignment", "form": "document" },
+      { "type": "solution", "title": "Proposed solution", "form": "document" },
+      { "type": "requirements-response", "title": "Requirements response", "form": "document", "instructions": "Answer every requirement by its ID in the client's matrix or annex format: compliance (yes / partly / no) and a short explanation.", "checklist": [ "!Answer to every mandatory requirement with its ID" ] },
+      { "type": "delivery", "title": "Delivery approach and timeline", "form": "document" },
+      { "type": "operations", "title": "Operations, support and SLA", "form": "document" },
+      { "type": "team", "title": "Project team", "form": "document", "instructions": "Key roles with named people and the CVs in the format the RFP asks for." },
+      { "type": "references", "title": "References", "form": "document", "instructions": "References in the form the RFP prescribes, with contact persons the client may call." },
+      { "type": "commercial", "title": "Price offer", "form": "document", "instructions": "Prices in the client's price form, in the currency and VAT treatment the RFP asks for; no extra price items outside the form.", "checklist": [ "!Prices entered in the client's price form" ] },
+      { "type": "assumptions", "title": "Assumptions and exclusions", "form": "document" },
+      { "type": "risks", "title": "Risks and mitigation", "form": "document" },
+      { "type": "legal", "title": "Comments on the draft contract", "form": "document", "instructions": "Deviations from the draft contract clause by clause, or an explicit statement that the draft is accepted." }
+    ]
+  },
+  {
+    "key": "invitation-workshop",
+    "title": "Private invitation with workshop",
+    "tenderType": "invitation-workshop",
+    "description": "Invited, less formal tender decided in a workshop or presentation: most parts are slides along the client's agenda, the offer and company data are documents.",
+    "parts": [
+      { "type": "understanding", "title": "Your situation and goals", "form": "slides", "instructions": "Open the workshop: the client's starting point, goals and success criteria in their own words." },
+      { "type": "solution", "title": "Solution approach", "form": "slides", "instructions": "Target picture and architecture on few slides; focus on what the client asked to see." },
+      { "type": "demo", "title": "Live demo", "form": "slides", "instructions": "Demo storyline along the client's use cases; one slide per scene with what the client will see." },
+      { "type": "delivery", "title": "Approach, phases and timeline", "form": "slides" },
+      { "type": "enablement", "title": "Enablement and handover", "form": "slides" },
+      { "type": "operations", "title": "Operations and support", "form": "slides" },
+      { "type": "team", "title": "Your team", "form": "slides", "instructions": "Faces and roles of the people the client will work with; who attends the workshop." },
+      { "type": "references", "title": "References", "form": "slides", "instructions": "Two or three comparable projects, one slide each." },
+      { "type": "company-profile", "title": "Company profile", "form": "document", "instructions": "The company data the invitation asks for (facts and figures), short." },
+      { "type": "commercial", "title": "Offer", "form": "document", "instructions": "Written offer with the price model and the scope it covers; summarise it on one slide only when the agenda asks for it." },
+      { "type": "assumptions", "title": "Assumptions", "form": "document" }
+    ]
+  },
+  {
+    "key": "rfi",
+    "title": "Prequalification / RFI",
+    "tenderType": "rfi",
+    "description": "Short answer to a request for information or a prequalification round: who we are, proof that we can do it, the questionnaire, an indicative approach and price frame. No full solution, no contract part.",
+    "parts": [
+      { "type": "cover-letter", "title": "Cover letter", "form": "document", "instructions": "Half a page: interest in the project and the contact person for the next round." },
+      { "type": "company-profile", "title": "Company profile and qualification", "form": "document", "instructions": "Facts and figures the RFI asks for, certificates, partner status; evidence for every prequalification criterion.", "checklist": [ "!Evidence for each prequalification criterion" ] },
+      { "type": "references", "title": "Relevant references", "form": "document", "instructions": "The references closest to the client's need, short; the number the RFI asks for." },
+      { "type": "requirements-response", "title": "Answers to the questionnaire", "form": "document", "instructions": "Answer every question of the RFI in its numbering; short and factual." },
+      { "type": "understanding", "title": "Our understanding", "form": "document", "instructions": "Short: what we understood of the need and the open questions for the next round." },
+      { "type": "solution", "title": "Indicative approach", "form": "document", "instructions": "High-level approach and options only, no detailed design." },
+      { "type": "team", "title": "Key roles", "form": "document", "instructions": "Key roles and their experience; named people only when the RFI asks." },
+      { "type": "commercial", "title": "Indicative price frame", "form": "document", "instructions": "Price range or rate card as an indication, clearly marked as non-binding; only when the RFI asks for prices." }
+    ]
+  },
+  {
+    "key": "framework",
+    "title": "Framework agreement",
+    "tenderType": "framework",
+    "description": "Tender for a multi-year framework agreement: service catalogue and capacity across lots, how call-offs are ordered and delivered, rate card and SLA rather than one fixed project.",
+    "parts": [
+      { "type": "cover-letter", "title": "Cover letter", "form": "document" },
+      { "type": "executive-summary", "title": "Executive summary", "form": "document" },
+      { "type": "company-profile", "title": "Qualification and capacity", "form": "document", "instructions": "Qualification evidence per lot and the capacity we can commit over the term (people per role, ramp-up).", "checklist": [ "!Qualification evidence per lot", "Capacity per role over the term" ] },
+      { "type": "solution", "title": "Service catalogue and capabilities", "form": "document", "instructions": "The services we offer per lot, with the technologies and methods; no single-project design." },
+      { "type": "delivery", "title": "Call-off and delivery process", "form": "document", "instructions": "How an individual order is requested, estimated, staffed and accepted; response times for a call-off, quality and reporting.", "checklist": [ "Response time from request to estimate", "Escalation and quality assurance per call-off" ] },
+      { "type": "team", "title": "Role profiles and key people", "form": "document", "instructions": "Role profiles of the rate card with seniority criteria; CVs of key people the RFP asks for." },
+      { "type": "operations", "title": "Service levels and governance", "form": "document" },
+      { "type": "references", "title": "References", "form": "document" },
+      { "type": "commercial", "title": "Rate card and price model", "form": "document", "instructions": "Daily or hourly rates per role and seniority, discounts by volume, price adjustment over the term, in the client's price form.", "checklist": [ "!Rates per role in the client's price form", "Price adjustment rule over the term" ] },
+      { "type": "assumptions", "title": "Assumptions", "form": "document" },
+      { "type": "legal", "title": "Comments on the framework agreement", "form": "document" }
+    ]
+  }
+]

@@ -63,6 +63,55 @@ export interface OutlinePlan {
   instructions: string | null
   createdAt: string
   requestedParts: RequestedPart[]
+  tenderType: TenderType | null
+  tenderTypeReason: string | null
+  /** Template the plan started from (null = generic default). */
+  templateKey: string | null
+  templateTitle: string | null
+  templateChosenBy: 'bid manager' | 'agent' | null
+}
+
+export type TenderType = 'formal-rfp' | 'invitation-workshop' | 'rfi' | 'framework' | 'other'
+
+export const tenderTypeLabel: Record<string, string> = {
+  'formal-rfp': 'Formal public RFP',
+  'invitation-workshop': 'Private invitation with workshop',
+  rfi: 'Prequalification / RFI',
+  framework: 'Framework agreement',
+  other: 'Other',
+}
+
+export interface TemplatePart {
+  type: string
+  title: string
+  form: OutputForm
+  instructions: string | null
+  pages: number | null
+  minutes: number | null
+  /** "!" prefix = mandatory */
+  checklist: string[]
+}
+
+/** Saved outline per tender type (backend Data/Templates.cs). */
+export interface OutlineTemplate {
+  key: string
+  title: string
+  tenderType: TenderType
+  description: string
+  parts: TemplatePart[]
+  builtIn: boolean
+  order: number
+  sourceProjectId: number | null
+  createdBy: string
+  createdAt: string
+}
+
+export interface OutlineTemplateRef {
+  key: string
+  title: string
+  tenderType: TenderType
+  builtIn: boolean
+  chosenBy: 'bid manager' | 'agent'
 }
 
 export interface OutlineView {
@@ -78,6 +127,11 @@ export interface OutlineView {
   /** Estimated pages of the included document parts. */
   documentPages: number
   slideCount: number
+  tenderType: TenderType | null
+  /** Template the bid manager chose; null = the agent picks it for the tender type. */
+  templateKey: string | null
+  /** Template the current outline starts from; null = generic default. */
+  template: OutlineTemplateRef | null
 }
 
 export interface OutlineEditRow {
@@ -96,8 +150,13 @@ export interface OutlineEditRow {
 
 export const outlineApi = {
   get: (projectId: number) => request<OutlineView>('GET', `/projects/${projectId}/outline`),
-  propose: (projectId: number, instructions: string | null, author: string) =>
-    request<{ started: boolean; reason?: string }>('POST', `/projects/${projectId}/outline/propose`, { instructions, author }),
+  /** templateKey: undefined = unchanged, '' = let the agent pick one for the tender type. */
+  propose: (projectId: number, instructions: string | null, author: string, templateKey?: string) =>
+    request<{ started: boolean; reason?: string }>('POST', `/projects/${projectId}/outline/propose`, { instructions, author, templateKey }),
+  templates: () => request<OutlineTemplate[]>('GET', '/outline-templates'),
+  saveTemplate: (projectId: number, title: string, tenderType: string, description: string | null, author: string) =>
+    request<OutlineTemplate>('POST', `/projects/${projectId}/outline/template`, { title, tenderType, description, author }),
+  deleteTemplate: (key: string) => request<void>('DELETE', `/outline-templates/${encodeURIComponent(key)}`),
   save: (projectId: number, sections: OutlineEditRow[], confirm: boolean, instructions: string | null, author: string, pageLimit: number) =>
     request<OutlineView>('PUT', `/projects/${projectId}/outline`, { sections, confirm, instructions, author, pageLimit }),
 }

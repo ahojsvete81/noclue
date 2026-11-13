@@ -16,6 +16,8 @@ public static class ProjectEndpoints
         api.MapPost("/projects", async (NoClueDb db, CreateProjectRequest req) =>
         {
             if (string.IsNullOrWhiteSpace(req.Name)) return Results.BadRequest(new { message = "Name is required." });
+            if (!string.IsNullOrWhiteSpace(req.TemplateKey) && !await db.OutlineTemplates.AnyAsync(t => t.Key == req.TemplateKey.Trim()))
+                return Results.BadRequest(new { message = $"Unknown outline template '{req.TemplateKey}'." });
             var project = await CreateProjectAsync(db, req);
             return Results.Ok(project);
         });
@@ -107,7 +109,7 @@ public static class ProjectEndpoints
     private static string FileStem(Project project) => string.Concat((project.Name.Length > 0 ? project.Name : "proposal")
         .Select(ch => Path.GetInvalidFileNameChars().Contains(ch) || ch == '"' ? '_' : ch));
 
-    /// <summary>Creates a project with one Section per SectionConfig (checklist items Missing) and logs it. Shared by POST /projects and the seed.</summary>
+    /// <summary>Creates a project with one Section per standard SectionConfig (checklist items Missing), from the outline template when one is given, and logs it. Shared by POST /projects and the seed.</summary>
     internal static async Task<Project> CreateProjectAsync(NoClueDb db, CreateProjectRequest req)
     {
         var project = new Project
@@ -117,17 +119,28 @@ public static class ProjectEndpoints
             Deadline = req.Deadline,
             OwnerName = req.OwnerName?.Trim() ?? "",
         };
+        var template = string.IsNullOrWhiteSpace(req.TemplateKey) ? null
+            : await db.OutlineTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Key == req.TemplateKey.Trim());
+        if (template is not null)
+        {
+            project.TemplateKey = template.Key;
+            project.TenderType = template.TenderType;
+        }
         db.Projects.Add(project);
         await db.SaveChangesAsync();
 
-        // Every standard type gets a section; the default outline includes the types marked defaultIncluded.
-        // The outline step (propose from the RFP, then confirm) changes which ones are included.
+        // Every standard type gets a section. With a template its parts are included (titles, forms, instructions,
+        // budgets, checklist items); otherwise the generic default (types marked defaultIncluded). The outline step
+        // (propose from the RFP, then confirm) changes which ones are included.
         var configs = await db.SectionConfigs.OrderBy(c => c.Order).ToListAsync();
-        var sections = configs.Where(c => c.Key != Outline.CustomKey)
-            .Select(c => Outline.NewSection(c, project.Id, c.DefaultIncluded, SectionOrigin.Default)).ToList();
+        var sections = template is not null
+            ? Templates.SectionsFor(project.Id, configs, template)
+            : configs.Where(c => c.Key != Outline.CustomKey)
+                .Select(c => Outline.NewSection(c, project.Id, c.DefaultIncluded, SectionOrigin.Default)).ToList();
         Outline.Renumber(sections);
         db.Sections.AddRange(sections);
-        db.Log(project.Id, null, $"{Core.Who(req.OwnerName)} created project '{project.Name}' with the default outline ({sections.Count(s => s.Included)} sections)");
+        db.Log(project.Id, null, $"{Core.Who(req.OwnerName)} created project '{project.Name}' " +
+            (template is not null ? $"from the outline template '{template.Title}'" : "with the default outline") + $" ({sections.Count(s => s.Included)} sections)");
         await db.SaveChangesAsync();
         return project;
     }

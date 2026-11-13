@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { outlineApi, type BudgetCheck, type OutlineEditRow, type OutlineSection, type OutlineView } from '../api/outline'
+import { outlineApi, tenderTypeLabel, type BudgetCheck, type OutlineEditRow, type OutlineSection, type OutlineView } from '../api/outline'
 import { cx } from '../lib'
 import { Button, Card, CardHeader, Chip, ErrorBox, Icon, inputCls, Mono, Skeleton } from './ui'
 
@@ -27,7 +27,7 @@ const statusChip: Record<string, { tone: 'neutral' | 'violet' | 'amber' | 'teal'
   confirmed: { tone: 'teal', label: 'Confirmed' },
 }
 
-const originLabel: Record<string, string> = { rfp: 'from RFP', user: 'edited', default: 'default' }
+const originLabel: Record<string, string> = { rfp: 'from RFP', user: 'edited', default: 'default', template: 'template' }
 
 function toRows(v: OutlineView): Row[] {
   return v.sections.map((s: OutlineSection) => ({
@@ -82,6 +82,12 @@ export function OutlinePanel({
   const [addType, setAddType] = useState('custom')
   const [expanded, setExpanded] = useState<string | null>(null)
   const wasRunning = useRef(false)
+  // Template for the next proposal: sent only when the bid manager changed it ('' = the agent picks one).
+  const [templateChoice, setTemplateChoice] = useState<string | null>(null)
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [tplTitle, setTplTitle] = useState('')
+  const [tplType, setTplType] = useState('')
+  const templates = useQuery({ queryKey: ['outline-templates'], queryFn: outlineApi.templates })
 
   // Server state → local rows, unless the user is editing.
   useEffect(() => {
@@ -96,9 +102,10 @@ export function OutlinePanel({
 
   const running = !!v && (v.running || v.status === 'planning')
   const propose = useMutation({
-    mutationFn: () => outlineApi.propose(projectId, instructions.trim() || null, author),
+    mutationFn: () => outlineApi.propose(projectId, instructions.trim() || null, author, templateChoice ?? undefined),
     onSuccess: () => {
       setDirty(false)
+      setTemplateChoice(null)
       qc.invalidateQueries({ queryKey: ['outline', projectId] })
       onChanged()
     },
@@ -144,6 +151,16 @@ export function OutlinePanel({
     },
   })
 
+  const saveTemplate = useMutation({
+    mutationFn: () => outlineApi.saveTemplate(projectId, tplTitle.trim(), tplType || v?.tenderType || 'other', null, author),
+    onSuccess: () => {
+      setSaveOpen(false)
+      setTplTitle('')
+      qc.invalidateQueries({ queryKey: ['outline-templates'] })
+      onChanged()
+    },
+  })
+
   const included = useMemo(() => rows.filter((r) => r.included), [rows])
   const excluded = useMemo(() => rows.filter((r) => !r.included), [rows])
   const sectionTitle = (id: number | null) => (id == null ? null : rows.find((r) => r.id === id)?.title ?? null)
@@ -152,7 +169,7 @@ export function OutlinePanel({
   if (q.error || !v) return <ErrorBox error={q.error ?? 'Could not load the outline'} />
 
   const isOpen = open ?? v.status !== 'confirmed'
-  const chip = statusChip[running ? 'planning' : v.status] ?? statusChip.none!
+  const chip = !running && v.status === 'none' && v.template ? { tone: 'neutral' as const, label: 'From template' } : (statusChip[running ? 'planning' : v.status] ?? statusChip.none!)
 
   const update = (key: string, patch: Partial<Row>) => {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -225,7 +242,7 @@ export function OutlinePanel({
       />
 
       {!isOpen ? (
-        <div className="flex flex-wrap gap-1.5 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
           {included.map((r, i) => (
             <span key={r.key} className="rounded-md border border-line bg-sunken/50 px-2 py-1 text-[12.5px]">
               <Mono className="mr-1 text-faint">{v.sections.find((s) => s.id === r.id)?.number || i + 1}</Mono>
@@ -238,6 +255,11 @@ export function OutlinePanel({
               )}
             </span>
           ))}
+          {v.template && (
+            <span className="ml-1 text-[12px] text-faint" title={`Template chosen by the ${v.template.chosenBy}`}>
+              from template “{v.template.title}”
+            </span>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
@@ -413,6 +435,70 @@ export function OutlinePanel({
 
           {/* ---------- what the RFP asks for + instructions ---------- */}
           <div className="flex flex-col gap-4 bg-sunken/30 p-4">
+            <div>
+              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-faint">Template</div>
+              <div className="text-[12.5px]">
+                {v.template ? (
+                  <>
+                    <span className="font-medium text-fg">{v.template.title}</span>
+                    <span className="text-muted"> · {v.template.chosenBy === 'agent' ? 'picked by NoClue' : 'chosen by the bid manager'}</span>
+                  </>
+                ) : (
+                  <span className="text-muted">Generic default{v.plan ? ' (no template fits)' : ''}</span>
+                )}
+              </div>
+              {(v.plan?.tenderType || v.tenderType) && (
+                <div className="mt-0.5 text-[12px] text-muted" title={v.plan?.tenderTypeReason ?? undefined}>
+                  Tender type: {tenderTypeLabel[v.plan?.tenderType ?? v.tenderType ?? 'other'] ?? v.plan?.tenderType ?? v.tenderType}
+                  {v.plan?.tenderTypeReason && <span className="block text-faint">{v.plan.tenderTypeReason}</span>}
+                </div>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <select
+                  value={templateChoice ?? v.templateKey ?? ''}
+                  onChange={(e) => setTemplateChoice(e.target.value)}
+                  className={cx(inputCls, 'w-auto max-w-full py-1 text-[12.5px]')}
+                  title="Template the next proposal starts from"
+                >
+                  <option value="">Next proposal: automatic by tender type</option>
+                  {(templates.data ?? []).map((t) => (
+                    <option key={t.key} value={t.key}>
+                      Next proposal: {t.title}
+                      {t.builtIn ? '' : ' (saved)'}
+                    </option>
+                  ))}
+                </select>
+                <Button size="sm" variant="ghost" icon="plus" disabled={included.length === 0 || dirty} onClick={() => setSaveOpen(!saveOpen)} title={dirty ? 'Save the outline first' : 'Reuse this outline for tenders of the same type'}>
+                  Save as template
+                </Button>
+              </div>
+              {saveOpen && (
+                <form
+                  className="mt-2 space-y-1.5 rounded-lg border border-line bg-surface p-2.5"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (tplTitle.trim()) saveTemplate.mutate()
+                  }}
+                >
+                  <input value={tplTitle} onChange={(e) => setTplTitle(e.target.value)} placeholder="Template name, e.g. BI pilot with workshop" className={cx(inputCls, 'text-[12.5px]')} autoFocus />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select value={tplType || v.plan?.tenderType || v.tenderType || 'other'} onChange={(e) => setTplType(e.target.value)} className={cx(inputCls, 'w-auto py-1 text-[12.5px]')}>
+                      {Object.entries(tenderTypeLabel).map(([k, l]) => (
+                        <option key={k} value={k}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                    <Button size="sm" type="submit" variant="violet" loading={saveTemplate.isPending} disabled={!tplTitle.trim()}>
+                      Save {included.length} parts
+                    </Button>
+                  </div>
+                  <ErrorBox error={saveTemplate.error} />
+                </form>
+              )}
+              {saveTemplate.isSuccess && !saveOpen && <div className="mt-1 text-[12px] text-teal-strong">Saved as template “{saveTemplate.data.title}”.</div>}
+            </div>
+
             <div>
               <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-faint">What the RFP asks for</div>
               {!v.plan || v.plan.requestedParts.length === 0 ? (

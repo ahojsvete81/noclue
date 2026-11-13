@@ -140,6 +140,76 @@ public class Project
     public int? PageLimit { get; set; }
     /// <summary>JSON of <c>Agents.OutlinePlan</c>: what the RFP asks to be submitted and which section covers it.</summary>
     public string? OutlinePlan { get; set; }
+    /// <summary>Kind of tender (<see cref="Data.TenderType"/>): chosen with a template or classified by the outline agent.</summary>
+    public string? TenderType { get; set; }
+    /// <summary>Outline template the bid manager chose (<see cref="OutlineTemplate.Key"/>); null = the outline agent picks one for the tender type.</summary>
+    public string? TemplateKey { get; set; }
+}
+
+public static class TenderType
+{
+    public const string FormalRfp = "formal-rfp";                    // formal (public) RFP: prescribed documents, forms, criteria
+    public const string InvitationWorkshop = "invitation-workshop";  // private invitation, presented in a workshop / pitch
+    public const string Rfi = "rfi";                                 // prequalification / request for information
+    public const string Framework = "framework";                     // framework agreement: rate card, call-off process, capacity
+    public const string Other = "other";
+
+    public static readonly string[] All = [FormalRfp, InvitationWorkshop, Rfi, Framework, Other];
+
+    public static string Label(string? t) => t switch
+    {
+        FormalRfp => "Formal public RFP",
+        InvitationWorkshop => "Private invitation with workshop",
+        Rfi => "Prequalification / RFI",
+        Framework => "Framework agreement",
+        _ => "Other",
+    };
+
+    public static string? Normalize(string? t)
+    {
+        var v = t?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(v)) return null;
+        return All.FirstOrDefault(x => x == v) ?? v switch
+        {
+            "rfp" or "public-rfp" or "formal" or "public" => FormalRfp,
+            "workshop" or "invitation" or "private-invitation" => InvitationWorkshop,
+            "prequalification" or "request-for-information" => Rfi,
+            "framework-agreement" => Framework,
+            _ => Other,
+        };
+    }
+}
+
+/// <summary>
+/// A saved outline for a kind of tender: the base layer of an outline proposal (below what the RFP prescribes and the
+/// bid manager's choices, above the generic default). Built-in ones come from Seed/templates.json; others are saved
+/// from a project. See .appdoc/outline/README.md.
+/// </summary>
+public class OutlineTemplate
+{
+    public string Key { get; set; } = "";           // PK, e.g. "formal-rfp" or "saved-<slug>"
+    public string Title { get; set; } = "";
+    public string TenderType { get; set; } = Data.TenderType.Other;
+    public string Description { get; set; } = "";
+    public List<TemplatePart> Parts { get; set; } = [];
+    public bool BuiltIn { get; set; }               // seeded, follows Seed/templates.json, cannot be deleted
+    public int Order { get; set; }
+    public int? SourceProjectId { get; set; }       // project it was saved from
+    public string CreatedBy { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>One part of a template, in outline order.</summary>
+public class TemplatePart
+{
+    public string Type { get; set; } = "";          // SectionConfig.Key ("custom" needs instructions)
+    public string Title { get; set; } = "";
+    public string Form { get; set; } = OutputForm.Document;
+    public string? Instructions { get; set; }
+    public int? Pages { get; set; }
+    public int? Minutes { get; set; }
+    /// <summary>Client-specific checklist texts typical for this kind of tender; a leading "!" means weight 2.</summary>
+    public List<string> Checklist { get; set; } = [];
 }
 
 public static class OutlineStatus
@@ -160,6 +230,7 @@ public static class OutputForm
 public static class SectionOrigin
 {
     public const string Default = "default";   // generic default outline
+    public const string Template = "template"; // from the outline template chosen at project creation
     public const string Rfp = "rfp";           // proposed by the outline agent from the RFP
     public const string User = "user";         // added or changed by a person
 }

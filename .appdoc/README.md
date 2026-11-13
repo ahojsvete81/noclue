@@ -7,7 +7,7 @@ other agents and the next session can read it. API contract stays in [`docs/api.
 
 | Module | What it covers | Code |
 |---|---|---|
-| [`outline/`](outline/README.md) | which sections a proposal has, in what order and form; section types (library) vs. the project's outline | `Seed/sections.json`, `SectionConfig`, `Section`, project creation, export |
+| [`outline/`](outline/README.md) | which sections a proposal has, in what order and form; section types (library) vs. the project's outline; templates per tender type | `Seed/sections.json`, `Seed/templates.json`, `SectionConfig`, `OutlineTemplate`, `Section`, project creation, export |
 | [`drafting/`](drafting/README.md) | how sections get written and checked: RFP brief, drafter, grounding and figure checks, answer review, assistant, readiness | `src/NoClue.Api/Agents/**`, `Data/Readiness.cs`, `Playbooks/**` |
 
 Every module has `README.md` (how it works today, verified against the code), `jurnal.md` (change log, newest

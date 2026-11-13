@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import { outlineApi, tenderTypeLabel } from '../api/outline'
 import type { Project } from '../api/types'
 import { ArdelinLogo } from '../components/ArdelinLogo'
 import { Button, Card, CardHeader, Empty, ErrorBox, Field, Icon, inputCls, Mono, ProjectStatusChip, Skeleton } from '../components/ui'
@@ -98,19 +99,37 @@ function CreateProject() {
   const [customer, setCustomer] = useState('')
   const [deadline, setDeadline] = useState('')
   const [owner, setOwner] = useState('')
+  const [templateKey, setTemplateKey] = useState('')
+  const templates = useQuery({ queryKey: ['outline-templates'], queryFn: outlineApi.templates })
+  const chosen = templates.data?.find((t) => t.key === templateKey)
 
   const m = useMutation({
     mutationFn: () =>
-      api.createProject({ name: name.trim(), customer: customer.trim(), deadline: deadline || null, ownerName: (owner || persona.name).trim() }),
+      api.createProject({
+        name: name.trim(),
+        customer: customer.trim(),
+        deadline: deadline || null,
+        ownerName: (owner || persona.name).trim(),
+        templateKey: templateKey || null,
+      }),
     onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ['projects'] })
       nav(`/projects/${p.id}`)
     },
   })
+  const del = useMutation({
+    mutationFn: (key: string) => outlineApi.deleteTemplate(key),
+    onSuccess: () => {
+      setTemplateKey('')
+      qc.invalidateQueries({ queryKey: ['outline-templates'] })
+    },
+  })
+  const builtIn = (templates.data ?? []).filter((t) => t.builtIn)
+  const saved = (templates.data ?? []).filter((t) => !t.builtIn)
 
   return (
     <Card>
-      <CardHeader title="New proposal" icon="plus" sub="Creates all 11 sections from the template" />
+      <CardHeader title="New proposal" icon="plus" sub="Starts from an outline template or the generic default; the outline follows the RFP" />
       <form
         className="space-y-3 p-4"
         onSubmit={(e) => {
@@ -132,7 +151,48 @@ function CreateProject() {
             <input className={inputCls} value={owner} onChange={(e) => setOwner(e.target.value)} placeholder={persona.name} />
           </Field>
         </div>
-        <ErrorBox error={m.error} />
+        <Field label="Outline template" hint={chosen ? undefined : 'NoClue recognises the tender type from the RFP and starts from its template.'}>
+          <select className={inputCls} value={templateKey} onChange={(e) => setTemplateKey(e.target.value)}>
+            <option value="">Automatic (tender type from the RFP)</option>
+            <optgroup label="Tender types">
+              {builtIn.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.title}
+                </option>
+              ))}
+            </optgroup>
+            {saved.length > 0 && (
+              <optgroup label="Saved from proposals">
+                {saved.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.title} · {tenderTypeLabel[t.tenderType] ?? t.tenderType}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </Field>
+        {chosen && (
+          <div className="-mt-1 rounded-lg border border-line bg-sunken/50 px-3 py-2 text-[12px] text-muted">
+            <div>{chosen.description}</div>
+            <div className="mt-1 text-faint">
+              {chosen.parts.length} parts
+              {chosen.parts.some((x) => x.form === 'slides') && ` · ${chosen.parts.filter((x) => x.form === 'slides').length} as slides`}
+              {!chosen.builtIn && chosen.createdBy && ` · saved by ${chosen.createdBy}`}
+            </div>
+            {!chosen.builtIn && (
+              <button
+                type="button"
+                className="mt-1 cursor-pointer text-[11.5px] text-red hover:underline"
+                onClick={() => del.mutate(chosen.key)}
+                disabled={del.isPending}
+              >
+                Delete this template
+              </button>
+            )}
+          </div>
+        )}
+        <ErrorBox error={m.error || templates.error || del.error} />
         <Button type="submit" variant="primary" className="w-full" loading={m.isPending} disabled={!name.trim()} icon="plus">
           Create project
         </Button>

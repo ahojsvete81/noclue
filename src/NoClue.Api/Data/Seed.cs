@@ -66,6 +66,22 @@ public static class Seed
             ALTER TABLE dbo.SectionConfigs ADD DefaultIncluded bit NOT NULL CONSTRAINT DF_SectionConfigs_DefaultIncluded DEFAULT 1;
         IF COL_LENGTH('dbo.SectionConfigs', 'Summary') IS NULL
             ALTER TABLE dbo.SectionConfigs ADD Summary nvarchar(max) NOT NULL CONSTRAINT DF_SectionConfigs_Summary DEFAULT N'';
+        IF COL_LENGTH('dbo.Projects', 'TenderType') IS NULL
+            ALTER TABLE dbo.Projects ADD TenderType nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Projects', 'TemplateKey') IS NULL
+            ALTER TABLE dbo.Projects ADD TemplateKey nvarchar(max) NULL;
+        IF OBJECT_ID(N'dbo.OutlineTemplates', N'U') IS NULL
+            CREATE TABLE dbo.OutlineTemplates (
+                [Key] nvarchar(450) NOT NULL CONSTRAINT PK_OutlineTemplates PRIMARY KEY,
+                Title nvarchar(max) NOT NULL,
+                TenderType nvarchar(max) NOT NULL,
+                Description nvarchar(max) NOT NULL,
+                Parts nvarchar(max) NOT NULL,
+                BuiltIn bit NOT NULL,
+                [Order] int NOT NULL,
+                SourceProjectId int NULL,
+                CreatedBy nvarchar(max) NOT NULL,
+                CreatedAt datetime2 NOT NULL);
         """;
 
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)
@@ -80,6 +96,7 @@ public static class Seed
         var dir = Path.Combine(contentRoot, "Seed");
         if (!await db.SectionConfigs.AnyAsync()) await LoadAsync<SectionConfig>(db, dir, "sections.json", keepIds: true);
         else await SyncSectionTypesAsync(db, dir);
+        await SyncTemplatesAsync(db, dir);
         if (!await db.Experts.AnyAsync()) await LoadAsync<Expert>(db, dir, "experts.json", keepIds: true);
         if (!await db.KbProjects.AnyAsync()) await LoadAsync<KbProject>(db, dir, "kb-projects.json", keepIds: true);
         if (!await db.KbDocuments.AnyAsync()) await LoadAsync<KbDocument>(db, dir, "kb-documents.json", keepIds: true);
@@ -105,6 +122,37 @@ public static class Seed
             if (string.IsNullOrWhiteSpace(e.Summary)) e.Summary = c.Summary;
         }
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Built-in outline templates (Seed/templates.json) are inserted or updated to follow the seed; templates saved from
+    /// projects are never touched.
+    /// </summary>
+    private static async Task SyncTemplatesAsync(NoClueDb db, string dir)
+    {
+        var path = Path.Combine(dir, "templates.json");
+        if (!File.Exists(path)) return;
+        var seed = JsonSerializer.Deserialize<List<OutlineTemplate>>(await File.ReadAllTextAsync(path), Options) ?? [];
+        var existing = await db.OutlineTemplates.ToListAsync();
+        for (var i = 0; i < seed.Count; i++)
+        {
+            var t = seed[i];
+            var e = existing.FirstOrDefault(x => x.Key == t.Key);
+            if (e is null)
+            {
+                e = new OutlineTemplate { Key = t.Key, CreatedBy = "NoClue" };
+                db.OutlineTemplates.Add(e);
+            }
+            else if (!e.BuiltIn) continue;   // a saved template with the same key wins
+            e.Title = t.Title;
+            e.TenderType = TenderType.Normalize(t.TenderType) ?? TenderType.Other;
+            e.Description = t.Description;
+            e.Parts = t.Parts;
+            e.BuiltIn = true;
+            e.Order = i;
+        }
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
     }
 
     private record SeedProject(string? Name, string? Customer, DateOnly? Deadline, string? OwnerName, string? UploadedBy);

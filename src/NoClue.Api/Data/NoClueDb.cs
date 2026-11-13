@@ -8,6 +8,7 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
     public DbSet<KbProject> KbProjects => Set<KbProject>();
     public DbSet<KbDocument> KbDocuments => Set<KbDocument>();
     public DbSet<SectionConfig> SectionConfigs => Set<SectionConfig>();
+    public DbSet<OutlineTemplate> OutlineTemplates => Set<OutlineTemplate>();
 
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectFile> ProjectFiles => Set<ProjectFile>();
@@ -37,6 +38,12 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
             e.Property(x => x.KnowledgeTags).AsJson();
             e.Property(x => x.Checklist).AsJson();
             e.Property(x => x.DependsOn).AsJson();
+        });
+
+        b.Entity<OutlineTemplate>(e =>
+        {
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Parts).AsJson();
         });
 
         b.Entity<ProjectFile>(e => e.HasIndex(x => x.ProjectId));

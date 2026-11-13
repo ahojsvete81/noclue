@@ -15,6 +15,9 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
 
     public bool IsRunning(int projectId) => _running.ContainsKey(projectId);
 
+    /// <summary>Most saved templates offered to the agent next to the built-in ones (newest first).</summary>
+    private const int MaxSavedTemplates = 8;
+
     public bool Start(int projectId, string? instructions, string? author)
     {
         if (runner.IsRunning(projectId) || !_running.TryAdd(projectId, true)) return false;
@@ -55,6 +58,11 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
         var library = await db2.SectionConfigs.AsNoTracking().OrderBy(c => c.Order).ToListAsync(ct);
         var current = await Outline.EnsureTypesAsync(db2, projectId, ct);
         await db2.SaveChangesAsync(ct);
+        // Template layer: the bid manager's chosen template, otherwise all built-in ones and the newest saved ones.
+        var allTemplates = await Templates.ListAsync(db2, ct);
+        var chosen = ctx.Project.TemplateKey is { } tk ? allTemplates.FirstOrDefault(t => t.Key == tk) : null;
+        var offered = allTemplates.Where(t => t.BuiltIn).Concat(allTemplates.Where(t => !t.BuiltIn).Take(MaxSavedTemplates)).ToList();
+        var previousTemplate = OutlinePlan.FromJson(ctx.Project.OutlinePlan)?.TemplateKey;
 
         if (ctx.RfpFiles.Count == 0)
         {
@@ -63,7 +71,7 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
             return;
         }
         await events.WriteAsync(projectId, null, "info", "Proposing the outline from what the RFP asks for");
-        var plan = await s2.ServiceProvider.GetRequiredService<OutlinePlanner>().PlanAsync(ctx, brief, library, current, instructions, ct);
+        var plan = await s2.ServiceProvider.GetRequiredService<OutlinePlanner>().PlanAsync(ctx, brief, library, current, instructions, offered, chosen, previousTemplate, ct);
         if (plan is null)
         {
             await events.WriteAsync(projectId, null, "error", "The outline agent did not return an outline; the current outline is kept");
@@ -79,11 +87,14 @@ public sealed class OutlineService(IServiceScopeFactory scopes, EventWriter even
             ps.SectionId = current.FirstOrDefault(x => x.ConfigKey == Outline.CustomKey && x.Included && x.Title == ps.Title)?.Id;
         foreach (var rp in plan.RequestedParts) rp.SectionId = rp.SectionIndex >= 0 && rp.SectionIndex < plan.Sections.Count ? plan.Sections[rp.SectionIndex].SectionId : null;
         project2.OutlinePlan = plan.ToJson();
+        // The tender type is what the agent read from the RFP; a forced template of another type does not change it.
+        project2.TenderType = plan.TenderType is null or TenderType.Other ? chosen?.TenderType ?? plan.TenderType : plan.TenderType;
         await db2.SaveChangesAsync(ct);
 
         var uncovered = plan.RequestedParts.Count(r => r.SectionIndex < 0);
         await events.WriteAsync(projectId, null, "result",
             $"Outline proposed · {plan.Sections.Count} parts · {plan.RequestedParts.Count} items the RFP asks for" +
+            $" · {TenderType.Label(plan.TenderType)}, " + (plan.TemplateTitle is { } tt ? $"template '{tt}' ({plan.TemplateChosenBy})" : "generic default") +
             (uncovered > 0 ? $" ({uncovered} not covered)" : "") + (plan.Notes.Length > 0 ? $" · {EventWriter.Trim(plan.Notes, 300)}" : ""));
     }
 

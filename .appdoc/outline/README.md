@@ -21,15 +21,43 @@ and exported.
 ## Project outline
 
 - [`Section`](../../src/NoClue.Api/Data/Entities.cs) fields: `Included`, `Title` (client-facing), `Instructions`,
-  `Origin` (`default` | `rfp` | `user`), `RfpRef`, `OutlineReason`. `Project.OutlineStatus`: `none` → `planning` →
-  `proposed` → `confirmed`; `Project.OutlineInstructions`; `Project.OutlinePlan` (JSON: requested parts and notes).
+  `Origin` (`default` | `template` | `rfp` | `user`), `RfpRef`, `OutlineReason`. `Project.OutlineStatus`: `none` →
+  `planning` → `proposed` → `confirmed`; `Project.OutlineInstructions`; `Project.OutlinePlan` (JSON: requested parts,
+  notes, tender type, template used); `Project.TenderType`, `Project.TemplateKey` (template the bid manager chose).
 - [`Outline`](../../src/NoClue.Api/Data/Outline.cs): `NewSection`, `Renumber` (included 1..n, cover letter "–",
   excluded none), `EnsureTypesAsync` (adds a not-included section for each library type a project lacks — so older
   projects get new types without changing their structure).
 - Project creation ([`ProjectEndpoints`](../../src/NoClue.Api/Endpoints/ProjectEndpoints.cs)): one section per
-  standard type, `Included = defaultIncluded`.
+  standard type, `Included = defaultIncluded` — or, when a template is chosen, the template's parts (see below).
 - **One section per standard type, several `custom`.** Lookups by `ConfigKey` stay valid for standard types; the
   analysis gives custom sections their own unit key (`custom#<id>`), and they are never a dependency.
+
+## Templates per tender type (OUT-07)
+
+- [`OutlineTemplate`](../../src/NoClue.Api/Data/Entities.cs) (table `OutlineTemplates`): key, title, `TenderType`
+  (`formal-rfp` | `invitation-workshop` | `rfi` | `framework` | `other`), description, `Parts` (JSON: type, title,
+  form, instructions, pages, minutes, checklist texts with `!` = mandatory), `BuiltIn`, `SourceProjectId`.
+- Built-in: [`Seed/templates.json`](../../src/NoClue.Api/Seed/templates.json) — formal public RFP (14 document parts,
+  qualification evidence, requirement matrix, price form, contract deviations), private invitation with workshop
+  (8 slides parts along the agenda + company data, offer, assumptions as documents), prequalification / RFI (8 short
+  parts, indicative approach and price frame), framework agreement (service catalogue, call-off process, role
+  profiles, rate card). Generic, English, no customer data. `Seed.SyncTemplatesAsync` inserts / updates them on startup;
+  saved templates are never touched.
+- [`Templates`](../../src/NoClue.Api/Data/Templates.cs): `SectionsFor` (new project from a template: parts included in
+  template order with title, form, instructions, budgets and checklist items `tpl-N`, origin `template`, the other
+  standard types excluded), `PartsFrom` (save the included sections of a project), `NewKey` (`saved-<slug>`),
+  `Format` (template text for the planner).
+- **Precedence** when proposing: structure the RFP prescribes → bid manager's instructions and edits → template for
+  the tender type → generic default. The planner classifies the tender type (`tenderType` + reason) and names the
+  template it started from; with a template chosen by the bid manager (at creation or via `propose { templateKey }`)
+  it gets only that one, otherwise all built-in ones and the 8 newest saved ones and picks the matching one (a saved
+  template when it fits the client better). The plan records `templateKey`, `templateTitle`, `templateChosenBy`
+  (`bid manager` | `agent`). `Project.TenderType` is the classified type (a forced template of another type does not
+  change it). A re-proposal keeps the previous template unless the tender type is clearly different; when the bid
+  manager switches the template, the planner rebuilds from the new one instead of keeping the current outline.
+- Template-origin sections are not "proposed before": the first proposal is not bound to keep them, it gets the
+  template as the base layer instead.
+- Save as template: `POST /projects/{id}/outline/template`; delete only non-built-in ones.
 
 ## Proposing and editing
 
@@ -37,9 +65,10 @@ and exported.
   (`AnalysisRunner.BuildBriefAsync`, reused when newer than the RFP files and built from the same number of files) →
   [`OutlinePlanner`](../../src/NoClue.Api/Agents/OutlinePlanner.cs) → apply. On failure the previous status returns.
 - `OutlinePlanner` (reasoning effort medium, tool `read_rfp`, terminal `submit_outline`): gets the library, the
-  evaluation criteria as C1..Cn, parts already edited by a person, the bid manager's instructions, the brief and the
-  RFP text (30 000 chars). Engine checks: types exist; a standard type at most once; custom parts have instructions;
-  every part has a reason; every evaluation criterion is covered; every requested part maps to a part or has a note.
+  evaluation criteria as C1..Cn, parts already edited by a person, the bid manager's instructions, the template(s), the
+  brief and the RFP text (30 000 chars). Engine checks: types exist; a standard type at most once; custom parts have
+  instructions; every part has a reason; every evaluation criterion is covered; every requested part maps to a part or
+  has a note; the template key exists.
 - Apply: planned parts included in plan order with title, reason, RFP ref and instructions (a person's title and
   instructions win); other sections excluded (empty custom ones deleted).
 - Manual edit `PUT /projects/{id}/outline` (`OutlineService.ApplyEditAsync`): the list is the order; new rows create
@@ -96,6 +125,8 @@ stay excluded (requested parts they would cover are marked "excluded by the bid 
 
 ## UI
 
+Project creation ([`Projects`](../../web/src/pages/Projects.tsx)): optional "Outline template" (automatic by tender
+type, built-in ones, saved ones; description and part count of the chosen one; delete for a saved one).
 [`OutlinePanel`](../../web/src/components/OutlinePanel.tsx) on the project board
 ([`ProjectBoard`](../../web/src/pages/ProjectBoard.tsx)): proposes automatically on the first visit when an RFP is
 uploaded and nothing is decided yet; parts with checkbox, editable title, type, origin, RFP reference, reason,
@@ -103,7 +134,9 @@ form (Document / Slides) with page or time budget, size of the draft against it,
 row), move up / down, delete for empty custom parts; "Add part" from the library or custom;
 "Not in this proposal" list; right column "Length" (page limit, estimated written pages, slide count), "What the RFP
 asks for" with the covering part; outline instructions and
-"Propose again"; Save / Confirm. The section table shows included sections only. API client:
+"Propose again"; Save / Confirm. Right column "Template": the template the outline starts from and who chose it, the
+tender type with the agent's reason, the template for the next proposal (automatic or a chosen one) and "Save as
+template" (name + tender type). Chip "From template" while a template-based outline is not proposed yet. The section table shows included sections only. API client:
 [`api/outline.ts`](../../web/src/api/outline.ts).
 
 ## Limits
@@ -111,5 +144,8 @@ asks for" with the covering part; outline instructions and
 - No spreadsheet form yet (commercial forms such as an Excel price sheet stay a document part with instructions).
 - Page estimate is words-based; images and layout of the final docx are not measured.
 - Reordering is by buttons, not drag and drop.
+- Templates cannot be edited in the app; save a new one from a project and delete the old one. A template saved from
+  a real case carries that client's titles, instructions and items.
+- Tender type is classified only by the outline agent (no separate classifier before the first proposal).
 
 Roadmap: [roadmap.md](roadmap.md).

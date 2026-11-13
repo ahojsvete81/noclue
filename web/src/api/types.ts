@@ -93,6 +93,10 @@ export interface Project {
   analyzedAt: DateTime | null
   /** none | planning | proposed | confirmed — see api/outline.ts */
   outlineStatus?: string
+  /** formal-rfp | invitation-workshop | rfi | framework | other — see api/outline.ts */
+  tenderType?: string | null
+  /** Outline template the bid manager chose; null = the outline agent picks one for the tender type. */
+  templateKey?: string | null
 }
 
 export interface SourceRef {
@@ -269,6 +273,8 @@ export interface NewProject {
   customer: string
   deadline?: DateOnly | null
   ownerName: string
+  /** Start from this outline template instead of the generic default. */
+  templateKey?: string | null
 }
 
 export interface LlmPing {

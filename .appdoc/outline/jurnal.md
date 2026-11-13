@@ -2,6 +2,40 @@
 
 Newest first.
 
+## 2026-11-13 — templates per tender type (OUT-07)
+- **Why:** proposals of the same kind of tender share a shape (formal RFP: qualification, requirement matrix, price
+  form; workshop invitation: slides along the agenda). A new project should start from that shape instead of the
+  generic default, without overriding what the RFP prescribes or what the bid manager decides.
+- **What:**
+  - `OutlineTemplate` (table `OutlineTemplates`, parts as JSON), `TenderType` constants, `Project.TenderType` /
+    `TemplateKey`, section origin `template`; table and columns added on startup.
+  - 4 built-in templates in [`Seed/templates.json`](../../src/NoClue.Api/Seed/templates.json) (formal public RFP,
+    private invitation with workshop, prequalification / RFI, framework agreement), synced on startup.
+  - [`Templates`](../../src/NoClue.Api/Data/Templates.cs): project sections from a template, template from a project.
+  - `POST /projects { templateKey }`; `OutlinePlanner` classifies the tender type and starts from the chosen or the
+    matching template (precedence RFP → bid manager → template → generic default), records it in the plan;
+    `propose { templateKey }` switches it; `GET /outline-templates`, `POST /projects/{id}/outline/template`,
+    `DELETE /outline-templates/{key}`.
+  - UI: template choice at project creation; "Template" block in the outline panel (used template, tender type,
+    template for the next proposal, "Save as template").
+- **Verified** (separate local instance and database, `NoClue_Out07`):
+  - startup on an empty database and on a database without the new table / columns (dropped, re-created on start).
+  - project created with the workshop template: 11 parts in template order (8 slides), origin `template`, 5 types
+    excluded, status `none`, view shows the template; unknown template → 400.
+  - formal demo RFP, automatic: classified `formal-rfp`, template "Formal public RFP" picked by the agent, 14 document
+    parts in the RFP's §8.1 order, template titles where the RFP has none ("Qualification and eligibility"), page limit
+    60, 24 requested items, 55 s.
+  - formal demo RFP with the workshop template forced by the bid manager: still 15 document parts in the RFP's order,
+    0 slides; notes say the RFP's prescribed written structure overrides the template. Re-proposed with "automatic":
+    switched to "Formal public RFP", same 15 parts and titles kept, tender type stays `formal-rfp`.
+  - DWH/BI pilot case, automatic: classified `invitation-workshop`, built-in workshop template, 13 parts (8 slides).
+    Saved as template (13 parts, 8 slides, 28 client items, 8 time slots); a new project from it got 13 of 13 identical
+    parts; a fresh copy of the pilot case with its files (automatic) picked the saved template over the built-in one.
+  - delete: built-in → 400, saved → 204, again → 404.
+  - API and web build (`tsc -b` clean); project creation and outline panel checked on headless Chrome screenshots.
+- **Impact:** new table `OutlineTemplates`, new columns `Projects.TenderType`, `Projects.TemplateKey`; new seed file
+  `Seed/templates.json`. Existing projects keep their outline; their next proposal gets the template layer.
+
 ## 2026-11-13 — output follows the outline: slides, pptx export, length budgets (OUT-06)
 - **Why:** workshop-style tenders are presented, not read; formal RFPs set page limits. The export has to mirror the
   form each client asked for, and the size has to fit the client's limits.

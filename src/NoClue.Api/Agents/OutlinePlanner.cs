@@ -13,6 +13,13 @@ public sealed class OutlinePlan
     /// <summary>Page limit of the whole written proposal when the RFP sets one.</summary>
     public int? PageLimit { get; set; }
     public string? Instructions { get; set; }
+    /// <summary>Kind of tender as the agent classified it (<see cref="Data.TenderType"/>) and why.</summary>
+    public string? TenderType { get; set; }
+    public string? TenderTypeReason { get; set; }
+    /// <summary>The outline template this plan started from (null = generic default) and who chose it: "bid manager" | "agent".</summary>
+    public string? TemplateKey { get; set; }
+    public string? TemplateTitle { get; set; }
+    public string? TemplateChosenBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -64,9 +71,22 @@ You are the NoClue bid strategist. You decide the structure (outline) of ONE pro
 it mirrors exactly what this client asks to receive and how they evaluate it. Different clients need different proposals.
 
 Rules
+- Precedence of what shapes the outline: (1) what the RFP prescribes; (2) the bid manager's instructions and edits;
+  (3) the TEMPLATE for this kind of tender (our proven outline, given below); (4) the generic default of the library.
 - Start from what the RFP prescribes: required documents, chapters, forms, presentation or workshop agenda, page or time
   limits, the order the client wants. If the RFP prescribes a structure, follow its order and use the client's own titles
-  (in the language of the RFP). Otherwise use a clear structure that serves the evaluation criteria.
+  (in the language of the RFP), even where the template differs. Otherwise use a clear structure that serves the
+  evaluation criteria.
+- Template: where the RFP prescribes nothing, start from the template's parts, order, forms, instructions and checklist
+  items (titles and texts in the language of the RFP). Drop template parts this client does not need and add parts the
+  RFP asks for that the template lacks. Never copy a template's budget unless the RFP sets the same limit.
+- tenderType: classify this tender: "formal-rfp" (formal / public tender: prescribed documents and forms, qualification
+  criteria, weighted evaluation), "invitation-workshop" (private invitation decided in a workshop, presentation or
+  pitch), "rfi" (prequalification or request for information, no binding offer yet), "framework" (multi-year framework
+  agreement: call-offs, rate card, capacity), "other". tenderTypeReason: one sentence citing the RFP.
+- template: the key of the template you started from: the bid manager's chosen template when one is given; otherwise the
+  template whose tender type matches yours (a saved template when it fits this client better than the built-in one);
+  omit it when none fits, then the generic default is the base.
 - Build each part from a section type of the library (given below). Use each standard type at most once. Use type
   "custom" (several allowed) for a part no type covers; then "instructions" must say what it contains.
 - Leave out types the client does not need (e.g. no legal remarks when the RFP has no contract terms; no demo when no demo
@@ -96,7 +116,8 @@ Rules
   annexes), each with the index (0-based) of the part that covers it, or -1 and a note when we deliberately do not cover it.
 - The bid manager's instructions (if given) win over everything except the client's mandatory requirements; when they
   conflict with a mandatory requirement, follow the requirement and say so in notes.
-- notes: two or three sentences for the bid manager: the shape of this proposal and anything to decide.
+- notes: two or three sentences for the bid manager: the shape of this proposal, which template it starts from and
+  where the RFP made you deviate from it, and anything to decide.
 Then call submit_outline once.
 """;
 
@@ -114,13 +135,20 @@ Then call submit_outline once.
    "part":{"type":"string"},"rfpRef":{"type":"string"},"sectionIndex":{"type":"integer"},"note":{"type":"string"}},
    "required":["part","sectionIndex"]}},
  "notes":{"type":"string"},
- "pageLimit":{"type":"integer"}},
- "required":["sections","requestedParts","notes"]}
+ "pageLimit":{"type":"integer"},
+ "tenderType":{"type":"string","enum":["formal-rfp","invitation-workshop","rfi","framework","other"]},
+ "tenderTypeReason":{"type":"string"},
+ "template":{"type":"string","description":"key of the template the outline starts from; omit for the generic default"}},
+ "required":["sections","requestedParts","notes","tenderType"]}
 """;
 
+    /// <param name="templates">Templates the agent may start from (all, or only the one the bid manager chose).</param>
+    /// <param name="chosen">The template the bid manager chose (null = the agent picks one for the tender type).</param>
+    /// <param name="previousTemplate">Template key of the previous proposal (kept unless the tender type differs).</param>
     public async Task<OutlinePlan?> PlanAsync(KnowledgeContext ctx, RfpBrief? brief, List<SectionConfig> library, List<Section> current,
-        string? instructions, CancellationToken ct)
+        string? instructions, List<OutlineTemplate> templates, OutlineTemplate? chosen, string? previousTemplate, CancellationToken ct)
     {
+        if (chosen is not null) templates = [chosen];
         var criteria = brief?.EvaluationCriteria ?? [];
         OutlinePlan? result = null;
         var profile = new AgentProfile
@@ -137,6 +165,7 @@ Then call submit_outline once.
             {
                 var errors = new List<string>();
                 var plan = Validate(args, library, criteria, errors);
+                ValidateTemplate(args, plan, templates, chosen, errors);
                 if (errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", errors.Select(e => "- " + e)));
                 if (plan.Sections.Count == 0) return Task.FromResult<string?>("- sections must not be empty");
                 plan.Instructions = instructions;
@@ -169,17 +198,33 @@ Then call submit_outline once.
             sb.AppendLine();
         }
         // Re-proposal: keep the outline stable; change only what new instructions or new RFP files require.
-        var proposedBefore = current.Where(s => s.Included && s.Origin != SectionOrigin.Default).OrderBy(s => s.Order).ToList();
+        var proposedBefore = current.Where(s => s.Included && s.Origin is not (SectionOrigin.Default or SectionOrigin.Template)).OrderBy(s => s.Order).ToList();
+        // The bid manager switched to another template since the last proposal: rebuild from it instead of keeping the outline.
+        var switched = chosen is not null && proposedBefore.Count > 0 && previousTemplate != chosen.Key;
         if (proposedBefore.Count > 0)
         {
-            sb.AppendLine("CURRENT OUTLINE (proposed earlier; experts may already work on it). Keep it — same parts, order, titles, forms and " +
-                          "checklist texts — and change only what the bid manager's instructions or RFP content it misses require. Say what you changed in notes:");
+            sb.AppendLine(switched
+                ? $"CURRENT OUTLINE (proposed earlier from {(previousTemplate is null ? "no template" : $"template \"{previousTemplate}\"")}). The bid manager has " +
+                  "switched to another template: rebuild the outline from the new template, keep parts the RFP prescribes and titles experts can keep. Say what you changed in notes:"
+                : "CURRENT OUTLINE (proposed earlier; experts may already work on it). Keep it — same parts, order, titles, forms and " +
+                  "checklist texts — and change only what the bid manager's instructions or RFP content it misses require. Say what you changed in notes:");
             foreach (var s in proposedBefore)
                 sb.AppendLine($"- {s.ConfigKey} · \"{s.Title}\" · {s.OutputForm}{(Budget.Label(s) is { } bl ? " · " + bl : "")}{(s.RfpRef is null ? "" : " · " + s.RfpRef)}" +
                               (s.ExtraChecklist.Count == 0 ? "" : " · checklist: " + string.Join("; ", s.ExtraChecklist.Select(i => (i.Weight > 1 ? "!" : "") + i.Text))));
             sb.AppendLine();
         }
         sb.AppendLine(string.IsNullOrWhiteSpace(instructions) ? "The bid manager gave no instructions." : $"INSTRUCTIONS of the bid manager: {instructions}");
+        sb.AppendLine();
+        if (chosen is not null)
+            sb.AppendLine($"TEMPLATE chosen by the bid manager (start from it; template = \"{chosen.Key}\"):\n{Templates.Format(chosen)}");
+        else if (templates.Count > 0)
+        {
+            sb.AppendLine("TEMPLATES per tender type (classify the tender, then start from the matching one):");
+            foreach (var t in templates) sb.AppendLine(Templates.Format(t));
+            if (previousTemplate is not null && templates.Any(t => t.Key == previousTemplate))
+                sb.AppendLine($"The previous proposal started from template \"{previousTemplate}\"; keep it unless the tender type is clearly different.");
+        }
+        else sb.AppendLine("No templates exist; the generic default is the base.");
         sb.AppendLine();
         if (brief is not null) sb.AppendLine("RFP brief:\n" + brief.Format());
         var budget = 30000;
@@ -205,6 +250,20 @@ Then call submit_outline once.
         else if (v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString(), out n)) { }
         else return null;
         return n > 0 && n <= max ? n : null;
+    }
+
+    /// <summary>Tender type and template of the plan: the bid manager's template wins; an unknown template key is an error.</summary>
+    private static void ValidateTemplate(JsonElement a, OutlinePlan plan, List<OutlineTemplate> templates, OutlineTemplate? chosen, List<string> errors)
+    {
+        plan.TenderType = Data.TenderType.Normalize(AgentLoop.Str(a, "tenderType")) ?? Data.TenderType.Other;
+        plan.TenderTypeReason = AgentLoop.Str(a, "tenderTypeReason").Trim() is { Length: > 0 } r ? r : null;
+        var key = AgentLoop.Str(a, "template").Trim();
+        var t = chosen ?? templates.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (chosen is null && key.Length > 0 && t is null)
+            errors.Add($"unknown template '{key}'; use one of: {string.Join(", ", templates.Select(x => x.Key))} or omit it");
+        plan.TemplateKey = t?.Key;
+        plan.TemplateTitle = t?.Title;
+        plan.TemplateChosenBy = t is null ? null : chosen is not null ? "bid manager" : "agent";
     }
 
     private static OutlinePlan Validate(JsonElement a, List<SectionConfig> library, List<BriefCriterion> criteria, List<string> errors)

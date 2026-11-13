@@ -15,7 +15,8 @@ public record SectionDetail(Section Section, SectionConfig? Config, Expert? Owne
 public record TaskView(TaskItem Task, string ProjectName, string SectionTitle, string ExpertName);
 
 // Request bodies
-public record CreateProjectRequest(string? Name, string? Customer, DateOnly? Deadline, string? OwnerName);
+/// <param name="TemplateKey">Outline template to start from (GET /outline-templates); null = generic default, the outline agent then picks the template for the tender type.</param>
+public record CreateProjectRequest(string? Name, string? Customer, DateOnly? Deadline, string? OwnerName, string? TemplateKey = null);
 public record ContentRequest(string? Content, string? Author);
 public record AuthorRequest(string? Author);
 public record AnswerRequest(string? Answer, string? Author);
