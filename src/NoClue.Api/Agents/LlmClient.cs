@@ -31,7 +31,8 @@ public interface ILlmClient
 {
     string Model { get; }
     /// <param name="forceTool">When set, the model must call this tool (tool_choice = function).</param>
-    Task<LlmResponse> ChatAsync(IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDef> tools, string? forceTool, CancellationToken ct);
+    /// <param name="reasoningEffort">Per-call override of <see cref="LlmOptions.ReasoningEffort"/> (low | medium | high).</param>
+    Task<LlmResponse> ChatAsync(IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDef> tools, string? forceTool, CancellationToken ct, string? reasoningEffort = null);
 }
 
 /// <summary>
@@ -47,7 +48,7 @@ public sealed class LlmClient(IHttpClientFactory factory, LlmOptions options, IL
 
     public string Model => options.Model;
 
-    public async Task<LlmResponse> ChatAsync(IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDef> tools, string? forceTool, CancellationToken ct)
+    public async Task<LlmResponse> ChatAsync(IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDef> tools, string? forceTool, CancellationToken ct, string? reasoningEffort = null)
     {
         if (!options.Ready) throw new InvalidOperationException("LLM is not configured (section Llm in appsettings.Local.json).");
 
@@ -56,7 +57,7 @@ public sealed class LlmClient(IHttpClientFactory factory, LlmOptions options, IL
         const int maxAttempts = 5;
         for (var attempt = 1; ; attempt++)
         {
-            var payload = BuildPayload(messages, tools, forceTool);
+            var payload = BuildPayload(messages, tools, forceTool, reasoningEffort);
             using var msg = new HttpRequestMessage(HttpMethod.Post, url);
             msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
             msg.Headers.Add("api-key", options.ApiKey);
@@ -77,7 +78,7 @@ public sealed class LlmClient(IHttpClientFactory factory, LlmOptions options, IL
         }
     }
 
-    private string BuildPayload(IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDef> tools, string? forceTool)
+    private string BuildPayload(IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDef> tools, string? forceTool, string? reasoningEffort)
     {
         var req = new JsonObject
         {
@@ -110,8 +111,9 @@ public sealed class LlmClient(IHttpClientFactory factory, LlmOptions options, IL
                 ? "auto"
                 : new JsonObject { ["type"] = "function", ["function"] = new JsonObject { ["name"] = forceTool } };
         }
-        if (!string.IsNullOrWhiteSpace(options.ReasoningEffort) && !DroppedParams.ContainsKey("reasoning_effort"))
-            req["reasoning_effort"] = options.ReasoningEffort;
+        var effort = string.IsNullOrWhiteSpace(reasoningEffort) ? options.ReasoningEffort : reasoningEffort;
+        if (!string.IsNullOrWhiteSpace(effort) && !DroppedParams.ContainsKey("reasoning_effort"))
+            req["reasoning_effort"] = effort;
         return req.ToJsonString(Json);
     }
 

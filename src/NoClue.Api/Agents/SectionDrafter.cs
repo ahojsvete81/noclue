@@ -37,6 +37,13 @@ Ground rules
   (required) and for drafted items where one fact would make them sourced. Do not ask to "confirm" sourced items; the
   expert approves those in the app. Typically 1-5 questions per section.
 - Never state a readiness percentage.
+- Figures in the content: every number, amount, percentage, date and requirement ID must come from a source (RFP,
+  knowledge base, materials, expert answers, the sections this one builds on). The engine checks this deterministically.
+  A figure you calculated (a sum, a monthly fee x 24) goes into derivedFigures with the arithmetic over source numbers.
+  Anything else you cannot source is a decision for the expert: write **[TBD: what is needed]** instead of a number.
+  Relative timing ("month 3", "4 weeks after kick-off") is fine when the source gives no dates.
+- RFP brief: when the task contains one, use its requirement IDs exactly and give each evaluation criterion the weight
+  the client gives it (strongest proof where the weight is highest). Respect its submission rules and constraints.
 
 Section playbook: when the task contains a "Section playbook", follow it for the output structure, where to look,
 how to rate each item and which questions to ask. It never overrides the ground rules above.
@@ -62,7 +69,10 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
    "required":["key","state","note"]}},
  "content":{"type":"string","description":"Markdown body of the section."},
  "questions":{"type":"array","items":{"type":"object","properties":{
-   "text":{"type":"string"},"itemKey":{"type":"string","description":"checklist key the answer fills"}},"required":["text"]}}},
+   "text":{"type":"string"},"itemKey":{"type":"string","description":"checklist key the answer fills"}},"required":["text"]}},
+ "derivedFigures":{"type":"array","description":"Figures in the content you calculated from source numbers.","items":{"type":"object","properties":{
+   "value":{"type":"string","description":"the figure as it appears in the content, e.g. 1350000"},
+   "expression":{"type":"string","description":"arithmetic over plain source numbers, e.g. 450000 + 520000 + 380000 or 12500 * 24"}},"required":["value","expression"]}}},
  "required":["items","content","questions"]}
 """;
 
@@ -114,6 +124,8 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         if (sectionMaterials.Count > 0) tools.Add(SharedTools.ReadMaterials(sectionMaterials));
 
         DraftResult? result = null;
+        var language = DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)));
+        var corpus = FactCorpus(input, expertTexts);
         var profile = new AgentProfile
         {
             Name = "drafter",
@@ -122,11 +134,23 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
             TerminalTool = "submit_section",
             TerminalDescription = "Submit the drafted section: every checklist item rated with sources, the markdown content and questions for the expert. Ends the run.",
             TerminalSchema = SubmitSchema,
+            ReasoningEffort = "high",
             OnTerminal = (args, attempt) =>
             {
                 var check = new GroundingCheck(ctx, expertTexts, s.Id, input.Playbook?.DecisionItems);
                 var r = Normalize(args, cfg, check);
+
+                // Figures in the text: numbers, dates and requirement IDs need a source (or a declared calculation).
+                var facts = new FactCheck(corpus, KnownDates(ctx));
+                facts.AddDerived(args);
+                var unsourced = facts.Check(r.Content);
+                check.Errors.AddRange(facts.Errors);
+                if (unsourced.Count > 0)
+                    check.Errors.Add($"figures in content without a source: {FactCheck.Describe(unsourced)}. Cite where they come from, " +
+                                     "declare calculations in derivedFigures, or replace them with **[TBD: ...]** and ask the expert");
+
                 if (check.Errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", check.Errors.Select(e => "- " + e)));
+                if (unsourced.Count > 0) r = r with { Content = FactCheck.Flag(r.Content, unsourced, language) };
                 result = r with { Downgrades = check.Errors };
                 return Task.FromResult<string?>(null);
             },
@@ -136,6 +160,31 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         var run = await loop.RunAsync(profile, messages, s.ProjectId, s.Id, s.Title, ct);
         if (!run.Finished || result is null) throw new InvalidOperationException($"Drafter did not submit the section within {profile.MaxTurns} turns.");
         return result with { Turns = run.Turns };
+    }
+
+    /// <summary>Texts whose figures count as sourced for this section.</summary>
+    private static List<string> FactCorpus(DraftInput input, List<string> expertTexts)
+    {
+        var ctx = input.Ctx;
+        var texts = new List<string>();
+        texts.AddRange(ctx.RfpFiles.Select(f => f.Text));
+        texts.AddRange(ctx.Materials.Select(f => f.Text));
+        texts.AddRange(ctx.Documents.Select(d => d.Title + "\n" + d.Content));
+        texts.AddRange(ctx.KbProjects.Select(p => $"{p.Name} {p.Customer} {p.Year}\n{p.Summary}\n{p.Outcome}"));
+        texts.AddRange(ctx.Experts.Select(e => $"{e.Name} {e.AllocationPct} % {100 - e.AllocationPct} %\n{e.Bio}"));
+        texts.AddRange(expertTexts);
+        texts.AddRange(input.Dependencies.Select(d => d.Content));
+        if (input.IncludeExpertInput) texts.Add(input.Section.Content);   // what the expert already wrote
+        return texts;
+    }
+
+    private static List<DateOnly> KnownDates(KnowledgeContext ctx)
+    {
+        var d = new List<DateOnly> { DateOnly.FromDateTime(DateTime.UtcNow) };
+        if (ctx.Project.Deadline is { } dl) d.Add(dl);
+        d.AddRange(ctx.Experts.Select(e => e.AvailableFrom).OfType<DateOnly>());
+        d.AddRange(ctx.Documents.Select(x => x.ValidUntil).OfType<DateOnly>());
+        return d;
     }
 
     public static List<string> BoostTags(SectionConfig cfg, Playbook? pb)
@@ -326,11 +375,18 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
             }
         }
 
+        if (RfpBrief.FromJson(p.RfpBrief) is { } brief)
+        {
+            sb.AppendLine();
+            sb.AppendLine("RFP brief (structured reading of the whole RFP, shared by all sections; quote the RFP itself, not the brief):");
+            sb.AppendLine(brief.Format());
+        }
+
         sb.AppendLine();
         var lang = DetectLanguage(string.Join("\n", input.Ctx.RfpFiles.Select(f => f.Text)));
         sb.AppendLine($"LANGUAGE: the RFP is written in {lang}. Write the content, notes and questions in {lang}.");
         if (input.Ctx.RfpFiles.Count == 0) sb.AppendLine("No RFP file was uploaded. Everything that depends on the RFP is missing.");
-        var budget = 16000;
+        var budget = 40000;
         foreach (var f in input.Ctx.RfpFiles)
         {
             var text = f.Text.Length <= budget ? f.Text : f.Text[..budget] + "\n[... truncated, use read_rfp to search the rest ...]";

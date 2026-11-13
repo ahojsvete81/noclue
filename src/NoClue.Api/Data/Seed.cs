@@ -32,6 +32,8 @@ public static class Seed
             ALTER TABLE dbo.SectionPatches ADD Origin nvarchar(max) NOT NULL CONSTRAINT DF_SectionPatches_Origin DEFAULT N'assistant';
         IF COL_LENGTH('dbo.SectionPatches', 'QuestionIds') IS NULL
             ALTER TABLE dbo.SectionPatches ADD QuestionIds nvarchar(max) NOT NULL CONSTRAINT DF_SectionPatches_QuestionIds DEFAULT N'[]';
+        IF COL_LENGTH('dbo.Projects', 'RfpBrief') IS NULL
+            ALTER TABLE dbo.Projects ADD RfpBrief nvarchar(max) NULL;
         """;
 
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)

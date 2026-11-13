@@ -55,6 +55,8 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             return;
         }
 
+        await BuildBriefAsync(projectId, ct);
+
         // Dependency-aware scheduling: each section waits for its dependencies, then for a free slot.
         var tasks = new Dictionary<string, Task<bool>>();
         var keys = plan.Select(p => p.Key).ToHashSet();
@@ -91,6 +93,39 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         var avg = sections.Count == 0 ? 0 : (int)Math.Round(sections.Average(s => s.ReadinessPct));
         await events.WriteAsync(projectId, null, project.Status == ProjectStatus.Failed ? "error" : "result",
             $"Analysis {(project.Status == ProjectStatus.Failed ? "failed" : "finished")} · average readiness {avg} % · {taskCount} tasks · {(DateTime.UtcNow - started).TotalSeconds:0} s");
+    }
+
+    /// <summary>Reads the whole RFP once into a structured brief that every section drafter gets. Failure is not fatal.</summary>
+    private async Task BuildBriefAsync(int projectId, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<NoClueDb>();
+        var project = await db.Projects.FirstAsync(p => p.Id == projectId, ct);
+        project.RfpBrief = null;
+        await db.SaveChangesAsync(ct);
+        try
+        {
+            var ctx = await KnowledgeContext.LoadAsync(db, projectId, ct);
+            if (ctx.RfpFiles.Count == 0) return;
+            await events.WriteAsync(projectId, null, "info", "Reading the whole RFP into a brief (requirements, evaluation criteria, deadlines, rules)");
+            var brief = await scope.ServiceProvider.GetRequiredService<RfpBriefer>().BriefAsync(ctx, ct);
+            if (brief is null)
+            {
+                await events.WriteAsync(projectId, null, "error", "RFP brief was not produced; sections are drafted from the RFP text only");
+                return;
+            }
+            project.RfpBrief = brief.ToJson();
+            await db.SaveChangesAsync(ct);
+            var must = brief.Requirements.Count(r => r.Priority == "MUST");
+            await events.WriteAsync(projectId, null, "result",
+                $"RFP brief · {brief.Requirements.Count} requirements ({must} MUST) · {brief.EvaluationCriteria.Count} evaluation criteria · " +
+                $"{brief.Deadlines.Count} dates · {brief.Ambiguities.Count} ambiguities");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogError(ex, "RFP brief of project {Id} failed", projectId);
+            await events.WriteAsync(projectId, null, "error", $"RFP brief failed: {EventWriter.Trim(ex.Message, 300)}");
+        }
     }
 
     /// <summary>Sets the project analyzing, resets sections and tasks, assigns owners. Returns the drafting plan.</summary>

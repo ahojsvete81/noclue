@@ -15,6 +15,7 @@ public static class AgentServices
         services.AddSingleton<AnswerReviewer>();
         services.AddScoped<AgentLoop>();
         services.AddScoped<SectionDrafter>();
+        services.AddScoped<RfpBriefer>();
         services.AddScoped<SectionAssistant>();
         return services;
     }

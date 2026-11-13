@@ -64,13 +64,19 @@ public sealed class GroundingCheck(KnowledgeContext ctx, IReadOnlyCollection<str
             case "rfp":
                 if (src.Quote is null) return (null, "rfp source needs a literal quote");
                 if (!ctx.RfpFiles.Any(f => KnowledgeSearch.ContainsQuote(f.Text, src.Quote)))
+                {
+                    var mat = ctx.Materials.FirstOrDefault(m => (sectionId is null || m.SectionId == sectionId || m.SectionId is null) && KnowledgeSearch.ContainsQuote(m.Text, src.Quote));
+                    if (mat is not null) return (new SourceRef { Kind = "material", Ref = $"material:{mat.Id}", Quote = src.Quote }, null);   // a material cited as RFP
                     return (null, $"quote not found in the RFP: \"{EventWriter.Trim(src.Quote, 80)}\" — copy it verbatim from read_rfp output");
+                }
                 if (string.IsNullOrEmpty(rf)) src.Ref = ctx.RfpFiles.FirstOrDefault()?.FileName ?? "rfp";
                 return (src, null);
             case "material":
                 if (src.Quote is null) return (null, "material source needs a literal quote");
                 var mats = ctx.Materials.Where(m => sectionId is null || m.SectionId == sectionId || m.SectionId is null).ToList();
                 var hit = mats.FirstOrDefault(f => KnowledgeSearch.ContainsQuote(f.Text, src.Quote));
+                if (hit is null && ctx.RfpFiles.FirstOrDefault(f => KnowledgeSearch.ContainsQuote(f.Text, src.Quote)) is { } rfpFile)
+                    return (new SourceRef { Kind = "rfp", Ref = rfpFile.FileName, Quote = src.Quote }, null);   // an RFP annex cited as material
                 if (hit is null) return (null, $"quote not found in the materials: \"{EventWriter.Trim(src.Quote, 80)}\"");
                 src.Ref = $"material:{hit.Id}";
                 return (src, null);

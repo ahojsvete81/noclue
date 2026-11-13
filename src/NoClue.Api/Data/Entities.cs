@@ -125,6 +125,8 @@ public class Project
     public string? Error { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? AnalyzedAt { get; set; }
+    /// <summary>Structured reading of the RFP (JSON of <c>Agents.RfpBrief</c>), built once per analysis and shared by all sections.</summary>
+    public string? RfpBrief { get; set; }
 }
 
 public class ProjectFile

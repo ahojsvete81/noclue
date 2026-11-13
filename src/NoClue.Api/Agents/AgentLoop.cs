@@ -26,6 +26,8 @@ public sealed class AgentProfile
     /// <summary>(argumentsJson, attempt) → null = accepted, otherwise error text for the model.</summary>
     public Func<JsonElement, int, Task<string?>>? OnTerminal { get; init; }
     public int MaxTurns { get; init; } = 12;
+    /// <summary>Reasoning effort for this profile (low | medium | high); null = the configured default.</summary>
+    public string? ReasoningEffort { get; init; }
 }
 
 public sealed record AgentRunResult(bool Finished, string? FinalText, int Turns);
@@ -66,7 +68,7 @@ public sealed class AgentLoop(ILlmClient llm, EventWriter events, ILogger<AgentL
         {
             // Last two turns: force the terminal tool so the run always ends with a result.
             var force = profile.TerminalTool is not null && turn >= profile.MaxTurns - 1 ? profile.TerminalTool : null;
-            var resp = await llm.ChatAsync(messages, defs, force, ct);
+            var resp = await llm.ChatAsync(messages, defs, force, ct, profile.ReasoningEffort);
 
             if (resp.ToolCalls.Count == 0)
             {
