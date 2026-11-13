@@ -26,6 +26,8 @@ public static partial class Expectations
     public static class Origins
     {
         public const string Playbook = "playbook", Client = "client", Requirement = "requirement", Criterion = "criterion", Instruction = "instruction";
+        /// <summary>W5: a decision the last Improve with AI round surfaced to the bid manager.</summary>
+        public const string Ai = "ai";
     }
 
     public static class States
@@ -42,8 +44,10 @@ public static partial class Expectations
     public sealed record MappedCriterion(string Id, string Text, double? WeightPct);
 
     /// <param name="outline">the project's included sections (who holds the compliance matrix)</param>
+    /// <param name="aiScore">W5: the latest stored AI score (fills aiScore / aiRationale / aiLosingPoints of the criteria)</param>
+    /// <param name="aiDecisions">W5: decisions the last Improve with AI round surfaced to the bid manager</param>
     public static ExpectationsView Build(Section s, IReadOnlyList<Section> outline, RfpBrief? brief, OutlinePlan? plan,
-        Playbook? playbook, SectionReview? review)
+        Playbook? playbook, SectionReview? review, SectionAiScore? aiScore = null, IReadOnlyList<string>? aiDecisions = null)
     {
         var paragraphs = Paragraphs.Split(s.Content);
         var openQuestions = s.Questions.Where(q => q.Status == "open").ToList();
@@ -127,13 +131,22 @@ public static partial class Expectations
             }
         }
 
+        // 5. decisions Improve with AI surfaced to the bid manager (W5): open until the section is approved
+        if (!approved)
+            foreach (var (d, n) in (aiDecisions ?? []).Select((d, n) => (d, n)))
+                raw.Add((new Expectation($"ai-decision:{n + 1}", Short(d, 120), Origins.Ai, null, 0, States.Decision, [], null, Actions.Decide, null, null),
+                    AiDecisionWeight));
+
         var points = Normalise(raw.Select(x => x.Weight).ToList());
         var expectations = raw.Select((x, n) => x.E with { Points = points[n] }).ToList();
         var gates = Gates(s, outline, brief, holder, expectations);
         var views = criteria.Select(c =>
         {
             var sc = scores.GetValueOrDefault(c.Id);
-            return new CriterionView(c.Id, c.Text, c.WeightPct, null, null, [], sc?.Score, sc?.Comment);
+            // the judge's 0–5 for this criterion (W5); null when it found the criterion not applicable to this part
+            var ai = aiScore?.PerCriterion.FirstOrDefault(v => string.Equals(v.CriterionId, c.Id, StringComparison.OrdinalIgnoreCase));
+            return new CriterionView(c.Id, c.Text, c.WeightPct, ai is { Applicable: true } ? ai.Score : null,
+                ai is null || string.IsNullOrWhiteSpace(ai.Rationale) ? null : ai.Rationale, ai?.WhereWeLosePoints ?? [], sc?.Score, sc?.Comment);
         }).ToList();
         return new ExpectationsView(s.Id, expectations, gates, views);
     }
@@ -141,6 +154,9 @@ public static partial class Expectations
     // ---------- points ----------
 
     public const double InstructionWeight = 2;
+
+    /// <summary>W5: a decision surfaced by Improve with AI weighs like a plain checklist item.</summary>
+    public const double AiDecisionWeight = 1;
 
     /// <summary>MUST 1, SHOULD 0.5, COULD / other 0.25 (a requirement row is one line of a long matrix).</summary>
     public static double RequirementWeight(string? priority) => priority?.ToUpperInvariant() switch

@@ -59,6 +59,12 @@ public static partial class SectionHistory
                 _ => $"from {string.Join(", ", distinct.SkipLast(1).Select(First))} and {First(distinct[^1])}'s answers",
             };
         }
+        else if (patch.Origin == PatchOrigin.Improve)
+        {
+            origin = RevisionOrigin.Improve;
+            var asker = await db.SectionImproveRounds.AsNoTracking().Where(r => r.PatchId == patch.Id).Select(r => r.Author).FirstOrDefaultAsync();
+            from = string.IsNullOrWhiteSpace(asker) ? "Improve with AI" : $"Improve with AI asked by {First(asker)}";
+        }
         else
         {
             origin = RevisionOrigin.Assistant;
@@ -227,7 +233,7 @@ public static partial class SectionHistory
         {
             var accepted = p.Status == "accepted";
             timeline.Add(new ChangeEvent(Utc(p.DecidedAt!.Value), ActorKind.Person, p.DecidedBy ?? "Someone", accepted ? "approval" : "patch-rejected",
-                $"{(accepted ? "Accepted" : "Rejected")} AI change #{p.Id} ({(p.Origin == "answers" ? "from answers" : "from the assistant")})",
+                $"{(accepted ? "Accepted" : "Rejected")} AI change #{p.Id} ({(p.Origin == "answers" ? "from answers" : p.Origin == PatchOrigin.Improve ? "from Improve with AI" : "from the assistant")})",
                 string.IsNullOrWhiteSpace(p.Summary) ? null : Trim(OneLine(p.Summary)!, 160),
                 accepted ? revs.LastOrDefault(r => r.PatchId == p.Id)?.Id : null));
         }
@@ -251,12 +257,37 @@ public static partial class SectionHistory
                 timeline.Add(new ChangeEvent(Utc(e.CreatedAt), ActorKind.Person, ia.Groups["who"].Value, "approval",
                     $"Approved item \"{Trim(ia.Groups["item"].Value, 90)}\"", null, null));
         }
+
+        // AI scores (W5): one `score` event per stored score ("AI score 64 → 72"), the trend over all of them
+        var scores = await db.SectionAiScores.AsNoTracking().Where(x => x.SectionId == section.Id).OrderBy(x => x.Id)
+            .Select(x => new { x.CreatedAt, x.Overall, x.Version, x.Note }).ToListAsync();
+        string? scoreLine = null;
+        for (var i = 0; i < scores.Count; i++)
+        {
+            if (!InWindow(scores[i].CreatedAt)) continue;
+            var before = i > 0 ? scores[i - 1].Overall : null;
+            timeline.Add(new ChangeEvent(Utc(scores[i].CreatedAt), ActorKind.Ai, AiActor, "score",
+                $"{(i > 0 ? $"AI score {Score(before)} → {Score(scores[i].Overall)}" : $"AI score {Score(scores[i].Overall)}")} (v{scores[i].Version})", scores[i].Note, null));
+        }
+        var inWindow = scores.Select((x, i) => (x, i)).Where(t => InWindow(t.x.CreatedAt)).ToList();
+        if (inWindow.Count > 0)
+        {
+            var first = inWindow[0].i > 0 ? scores[inWindow[0].i - 1].Overall : inWindow[0].x.Overall;
+            var last = inWindow[^1].x.Overall;
+            scoreLine = inWindow[0].i > 0 || inWindow.Count > 1 ? $"AI score {Score(first)} → {Score(last)}" : $"AI score {Score(last)}";
+        }
+        var trend = scores.Where(x => x.Overall is not null).Select(x => new ScorePoint(Utc(x.CreatedAt), x.Overall!.Value)).ToList();
+
         timeline = timeline.OrderByDescending(t => t.At).ThenByDescending(t => t.RevisionId ?? 0).ToList();
+        var ai = Summarize(timeline, changes, ActorKind.Ai, viewer);
+        if (scoreLine is not null) ai.Summary.Add(scoreLine);
 
         return new ChangesView(since is null ? null : Utc(since.Value), Utc(until),
-            Summarize(timeline, changes, ActorKind.Ai, viewer), Summarize(timeline, changes, ActorKind.Person, viewer),
-            timeline, changes, current, []);
+            ai, Summarize(timeline, changes, ActorKind.Person, viewer),
+            timeline, changes, current, trend);
     }
+
+    private static string Score(int? overall) => overall?.ToString() ?? "–";
 
     private static string RevisionWhat(SectionRevision r) => r.Origin switch
     {
@@ -265,7 +296,7 @@ public static partial class SectionHistory
         RevisionOrigin.Answers => $"Applied change #{r.PatchId} from answers (v{r.Version})",
         RevisionOrigin.Assistant => $"Applied change #{r.PatchId} from the assistant (v{r.Version})",
         RevisionOrigin.Manual => $"Edited the content (v{r.Version})",
-        RevisionOrigin.Improve => $"Improved the section (v{r.Version})",
+        RevisionOrigin.Improve => $"Applied change #{r.PatchId} from Improve with AI (v{r.Version})",
         _ => $"Recorded the content (v{r.Version})",
     };
 
@@ -282,6 +313,8 @@ public static partial class SectionHistory
             if (fromAnswers > 0) lines.Add(Plural(fromAnswers, "change") + " from answers");
             var fromChat = revs.Count(t => t.What.Contains("from the assistant", StringComparison.Ordinal));
             if (fromChat > 0) lines.Add(Plural(fromChat, "change") + " from the assistant");
+            var fromImprove = revs.Count(t => t.What.Contains("from Improve with AI", StringComparison.Ordinal));
+            if (fromImprove > 0) lines.Add(Plural(fromImprove, "change") + " from Improve with AI");
             AddParagraphLines(lines, paragraphs.Where(p => p.ActorKind == kind).ToList());
             var checks = mine.Count(t => t.Kind == "check");
             if (checks > 0) lines.Add(Plural(checks, "check"));

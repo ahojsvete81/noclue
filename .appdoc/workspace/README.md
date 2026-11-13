@@ -2,8 +2,8 @@
 
 Status: **in development** (F1, 2026-11-13). This file is the agreed design and API contract for the parallel work
 streams W1–W4; once they are merged it describes the current state. **W1 (history), W2 (expectations, gates,
-review) and W3 (closed-form questions) are implemented** (see the "as built" parts below); W4 (UI) and W5 (AI score,
-Improve with AI) are in progress.
+review), W3 (closed-form questions) and W5 (AI score, Improve with AI) are implemented** (see the "as built" parts
+below); W4 (UI) is in progress.
 
 Visual design: Design canvas "NoClue – Section workspace" (3 screens: expert works on a section · what changed since my
 last visit · attachment → facts → table).
@@ -34,6 +34,7 @@ last visit · attachment → facts → table).
 | W2 expectations, gates, review | `Data/Expectations.cs`, `Endpoints/WorkspaceEndpoints.cs` | `Entities.cs`, `NoClueDb.cs`, `Seed.cs`, `SectionEndpoints.cs` (approve) |
 | W3 closed-form questions | — | `Entities.cs` (`SectionQuestion`), `SectionDrafter.cs`, `AnswerReviewer.cs`, `SectionAssistant.cs`, playbooks if needed |
 | W4 workspace UI | `web/src/api/workspace.ts`, `web/src/components/workspace/**` | `web/src/pages/SectionWorkspace.tsx`, `web/src/api/types.ts` |
+| W5 AI score, Improve with AI | `Data/AiScores.cs`, `Agents/SectionScorer.cs`, `Agents/SectionImprover.cs`, `Endpoints/ScoreEndpoints.cs`, `web/src/api/score.ts` | `NoClueDb.cs`, `Seed.cs`, `AnalysisRunner.cs` (score after the analysis), `SectionEndpoints.cs` (accept → re-score), `SectionHistory.cs` (score events, `scoreTrend`, origin `improve`), `Expectations.cs` + `WorkspaceEndpoints.cs` (AI fields, decisions), `ProjectEndpoints.cs` (delete), `AgentServices.cs`, `Program.cs` |
 
 All new routes live under `/api` like the rest (see `docs/api.md`); JSON camelCase.
 
@@ -159,7 +160,7 @@ ChangesView = {
   current: ParagraphAttribution[],                    // who last changed each paragraph of the current content
   scoreTrend: { at: string, score: number }[]         // AI section score history (empty until the judge exists)
 }
-ChangeEvent = { at, actorKind: 'ai' | 'person', actor, kind: 'revision' | 'answer' | 'approval' | 'review' | 'patch-rejected' | 'check',
+ChangeEvent = { at, actorKind: 'ai' | 'person', actor, kind: 'revision' | 'answer' | 'approval' | 'review' | 'patch-rejected' | 'check' | 'score',
                 what: string, why: string | null, revisionId: number | null }
 ParagraphChange = { index, heading: string | null, kind: 'added' | 'changed' | 'removed',
                     before: string | null, after: string | null, actorKind, actor, why: string | null, revisionId }
@@ -237,9 +238,86 @@ confirms a `confirm` suggestion; `points` is 0–100.
 ### W4 — UI
 
 Follows the canvas: header (title, owner, stepper Brief → Draft → Fill gaps → Score → Approve, AI score, expert
-score, Improve with AI (disabled until F1 has the judge round), Approve with gates), gate chips, "since your last
+score, Improve with AI (W5: `POST /sections/{id}/improve`, client in `web/src/api/score.ts`), Approve with gates), gate chips, "since your last
 visit" strip → changes view, content with change markers (violet AI / teal people, reason chip, diff toggle),
 right column: "N things only you know" (top 3 open questions for the acting persona, closed forms),
 expectation tiles (size = points, colour = state), score by criterion (AI dot, expert clicks 1–5). Existing cards
 (chat, materials, checklist, owner, playbook, answer proposals) stay reachable but secondary. Every new panel hides
 itself when its endpoint answers 404, so the UI can merge before the backends.
+
+### W5 — AI score and Improve with AI (as built)
+
+Code: [`Data/AiScores.cs`](../../src/NoClue.Api/Data/AiScores.cs) (tables `SectionAiScores`, `SectionImproveRounds`,
+created by `Seed` on existing databases, deleted with the project),
+[`Agents/SectionScorer.cs`](../../src/NoClue.Api/Agents/SectionScorer.cs),
+[`Agents/SectionImprover.cs`](../../src/NoClue.Api/Agents/SectionImprover.cs),
+[`Endpoints/ScoreEndpoints.cs`](../../src/NoClue.Api/Endpoints/ScoreEndpoints.cs), client
+[`web/src/api/score.ts`](../../web/src/api/score.ts) (shapes). Routes in [`docs/api.md`](../../docs/api.md)
+("AI score and Improve with AI").
+
+- **Stored score.** `SectionScorer` runs the existing `SectionJudge` (same prompt as the eval loop) on the current
+  content: criteria C1..Cn from the brief (a generic criterion without), the outline's `coversCriteria` as hint, tender =
+  `RfpBrief.Format()`. Row: `sectionId`, `version` scored, `createdAt`, `overall` 0–100 (null when no criterion applies),
+  `perCriterion` (0–5, applicable, rationale, where we lose points), `findings` (style · missing-fact · decision ·
+  compliance, verbatim quote or null), `trigger` and a one-line `note`. **When**: once per included section with content
+  at the end of an analysis (`Llm:MaxConcurrency` parallel, one summary event with the LLM calls; config
+  `Score:AfterAnalysis=false` skips it, e.g. for eval runs that judge at the end anyway), `POST /score` (manual), the
+  start of an improve round when the stored score is stale, and **after an `improve` patch is accepted** (hook in
+  `POST /patches/{id}/accept`). Other accepted patches and manual edits are not re-scored (cost): the score is then
+  `stale` until someone scores or improves. One job per section at a time (in-memory set); 409 while a score / improve
+  round runs, the project analysis runs or the section's agent state is `working` / `queued` (< 15 min old).
+- **Wired in.** `CriterionView.aiScore` = the judge's 0–5 for the criterion (the expert scores 1–5; null when the judge
+  found the criterion not applicable), `aiRationale`, `aiLosingPoints` from the latest score (also when stale; `GET
+  /score` says `stale`). `ChangesView.scoreTrend` = every stored score `{ at, score }`, oldest first. Timeline event kind
+  **`score`** (actor AI): what `AI score 64 → 72 (v8)` (the first one `AI score 64`), why = the note ("after accepting
+  change #12"); the AI summary gets one line `AI score 40 → 60` for the window. The criterion expectation's state still
+  follows only the expert's score (the expert has the final verdict).
+- **Improve with AI** (`POST /improve { author }`, background, 202). 409 when busy or when the previous round's
+  `improve` patch is still `proposed`. A round: (1) score — a stored score of the current version is reused (no LLM
+  call), else the judge runs; (2) ONE agent run (`improver`, tools `search_knowledge`, `read_rfp`, `read_materials`,
+  terminal `submit_improvement`) gives every finding exactly one outcome: `fixed` (style / structure / duplication /
+  length, and compliance or missing facts only when the RFP, KB, materials or answers already give them), `question` (a
+  fact only our expert knows), `decision` (a position for the bid manager), `skipped` (with the reason). Engine rules: a
+  style finding is never a question or a decision, a decision finding is never fixed, every finding needs an outcome, a
+  question asks one thing (one `?`). (3) Checks on the ONE patch, one correction round, then applied:
+  - `PatchFigures`: figures need a source (RFP, KB, materials, used answers, sections it builds on, current content) or a
+    declared calculation; otherwise `[TBD: verify source]` on the final attempt;
+  - `[TBD …]` placeholders, by distinct text: a placeholder the new content no longer has must be filled from a cited
+    source (`resolvedPlaceholders`, checked by `GroundingCheck.CheckSource`); a new placeholder offsets a reworded one;
+    dropping a duplicate of a placeholder that still occurs is fine (first run: the count-based rule rejected exactly
+    that style fix);
+  - the compliance matrix holder must not lose answered rows (`ComplianceCheck.Summarize`);
+  - not over the length budget when it grew; no truncation (< 60 % of the words, unless a length / duplication finding
+    asked for it).
+
+  A patch still failing after the correction round is **dropped** (its `fixed` outcomes become `skipped: change dropped
+  by the check …`): never invent facts. Patch: origin `improve`, no `itemUpdates` (item states move only through answers
+  and the assistant), summary = the model's sentence + "— <fix> (finding 2, compliance); …". Accepting it writes the W1
+  revision with origin `improve`, reason "<summary> · Improve with AI asked by Marek", and starts the re-score (trigger
+  `accept`; the round gets `scoreAfter`).
+- **Questions** go through W3's `QuestionForms` (form validation, suggestion only with a source that passes its check,
+  engine points, duplicate merge): at most **3 per round** and at most `QuestionForms.MaxOpenPerDraft` (5) open on the
+  section; a question that duplicates any existing one (open or answered) is not asked (`skipped: already asked`), and
+  the model also gets the list of asked questions. Assigned to the section owner (else the project owner), reason
+  "Improve with AI: a fact the client's evaluator misses"; the owner's "Complete …" task is updated; questions are added
+  directly (no version bump, so the patch stays acceptable). One event per question.
+- **Decisions** (the lighter option, no task): one event each "decision for the bid manager (<project owner>): …", and
+  the decisions of the **last finished round** become expectations `ai-decision:N` (origin `ai`, state `decision`,
+  action `decide`, weight 1 like a plain item) until the section is approved; they count in the `decisions` gate.
+- **Stop rule** (`SectionImprover.StopCheckAsync`): with at least two finished (`done`) rounds since the last
+  (re-)draft revision, stop when `current overall − scoreBefore of the round before last < 3` (null = 0). Checked
+  synchronously on a fresh score (200 `{ started: false, stopped: true, message, openPoints }`, no LLM call) and in the
+  background after a new score. Message: "AI cannot improve this much further (AI score 80 → 65 over the last two
+  rounds) — open points for the expert: answer "…"; decide: …; <missing fact>" (top 3 open questions by points, decision
+  findings, missing-fact / compliance findings; max 6). A stopped request is recorded as a round with status `stopped`.
+- **Rounds** (`GET /improve`, newest first): status, score before / after, patch, outcome per finding, question ids,
+  decisions, message, open points, LLM calls and tokens (counted with `MeteredLlmClient`, async-local per round).
+- **Cost** (demo RFP, solution part, `gpt-5.6-luna`): the judge is 1 call per score (~7 s); the auto-score after an
+  analysis of 14 parts took 14–15 calls; an improve round takes 5 calls with a new score (judge + 4 improver turns,
+  ~70 k tokens in / 11 k out) and 3 calls when the score is reused (~41–52 k in / 8.5–10 k out); accept → 1 call; the
+  stop answer 0.
+- **Known limits.** The judge is noisy: the same unchanged content scored 72 and 80; two drafts of the solution scored
+  60 and 40; a section judged on one criterion moves in steps of 20. The stop threshold of 3 points is below that noise,
+  so the rule stops on flat or falling scores, not on "converged". A criterion can become applicable after a change and
+  pull the overall down (solution: C2 2 → 4 over the rounds, but C3 newly applicable at 2/5 → 80 → 65). With 5
+  questions already open a round asks none (the W3 cap) and only reports the missing facts as skipped / open points.

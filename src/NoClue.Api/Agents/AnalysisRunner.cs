@@ -8,7 +8,8 @@ namespace NoClue.Api.Agents;
 /// Background analysis. Every unit of work gets its own DI scope (and DbContext); nothing is shared across threads
 /// except the event writer and the concurrency gate.
 /// </summary>
-public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter events, LlmOptions options, IHostApplicationLifetime life, IWebHostEnvironment env, ILogger<AnalysisRunner> log)
+public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter events, LlmOptions options, IHostApplicationLifetime life, IWebHostEnvironment env,
+    SectionScorer scorer, ILogger<AnalysisRunner> log)
 {
     private readonly ConcurrentDictionary<int, bool> _runningProjects = new();
     private readonly ConcurrentDictionary<int, bool> _runningSections = new();
@@ -93,6 +94,17 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         var avg = sections.Count == 0 ? 0 : (int)Math.Round(sections.Average(s => s.ReadinessPct));
         await events.WriteAsync(projectId, null, project.Status == ProjectStatus.Failed ? "error" : "result",
             $"Analysis {(project.Status == ProjectStatus.Failed ? "failed" : "finished")} · average readiness {avg} % · {taskCount} tasks · {(DateTime.UtcNow - started).TotalSeconds:0} s");
+
+        // AI score once per drafted section (workspace W5); the project is already analyzed, IsRunning stays true until done
+        if (project.Status != ProjectStatus.Failed && scorer.AfterAnalysis)
+        {
+            try { await scorer.ScoreProjectAsync(projectId, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "AI scores after the analysis of project {Id} failed", projectId);
+                await events.WriteAsync(projectId, null, "error", $"AI score after the analysis failed: {EventWriter.Trim(ex.Message, 300)}");
+            }
+        }
     }
 
     /// <summary>

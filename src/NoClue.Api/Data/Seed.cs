@@ -126,6 +126,43 @@ public static class Seed
                 LastSeenAt datetime2 NOT NULL);
             CREATE UNIQUE INDEX IX_SectionVisits_SectionId_Viewer ON dbo.SectionVisits (SectionId, Viewer);
         END
+        IF OBJECT_ID(N'dbo.SectionAiScores', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.SectionAiScores (
+                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_SectionAiScores PRIMARY KEY,
+                SectionId int NOT NULL,
+                Version int NOT NULL,
+                CreatedAt datetime2 NOT NULL,
+                Overall int NULL,
+                PerCriterion nvarchar(max) NOT NULL,
+                Findings nvarchar(max) NOT NULL,
+                [Trigger] nvarchar(max) NOT NULL,
+                Note nvarchar(max) NULL);
+            CREATE INDEX IX_SectionAiScores_SectionId_Id ON dbo.SectionAiScores (SectionId, Id);
+        END
+        IF OBJECT_ID(N'dbo.SectionImproveRounds', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.SectionImproveRounds (
+                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_SectionImproveRounds PRIMARY KEY,
+                SectionId int NOT NULL,
+                Author nvarchar(max) NOT NULL,
+                CreatedAt datetime2 NOT NULL,
+                FinishedAt datetime2 NULL,
+                Status nvarchar(max) NOT NULL,
+                ScoreId int NULL,
+                ScoreBefore int NULL,
+                ScoreAfter int NULL,
+                PatchId int NULL,
+                Outcomes nvarchar(max) NOT NULL,
+                QuestionIds nvarchar(max) NOT NULL,
+                Decisions nvarchar(max) NOT NULL,
+                Message nvarchar(max) NULL,
+                OpenPoints nvarchar(max) NOT NULL,
+                LlmCalls int NOT NULL,
+                TokensIn bigint NOT NULL,
+                TokensOut bigint NOT NULL);
+            CREATE INDEX IX_SectionImproveRounds_SectionId_Id ON dbo.SectionImproveRounds (SectionId, Id);
+        END
         """;
 
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)
