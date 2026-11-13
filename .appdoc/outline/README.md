@@ -106,6 +106,15 @@ asks for" with the covering part; outline instructions and
 "Propose again"; Save / Confirm. The section table shows included sections only. API client:
 [`api/outline.ts`](../../web/src/api/outline.ts).
 
+## Measured in the eval loop (OUT-08)
+
+Every eval case (drafting [evaluation loop](../drafting/README.md#evaluation-loop-dr-06)) gets an outline score from
+[`EvalScorer.Outline`](../../src/NoClue.Api/Eval/EvalScorer.cs), deterministic: the case lists the parts the client asks
+for (`requestedParts`, each with the section types or title words that cover it); coverage = requested parts with an
+included section; *unrequested of size* = included parts no requested part maps to and not in the case's
+`optionalTypes`, with ≥ 150 words or ≥ 3 slides; plus the number of over-budget parts (`Budget.Check`). A case without
+requested parts falls back to the outline agent's own `plan.requestedParts` (reported as self-reported).
+
 ## Limits
 
 - No spreadsheet form yet (commercial forms such as an Excel price sheet stay a document part with instructions).

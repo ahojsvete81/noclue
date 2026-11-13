@@ -19,6 +19,7 @@ public static class AgentServices
         services.AddScoped<OutlinePlanner>();
         services.AddSingleton<OutlineService>();
         services.AddScoped<SectionAssistant>();
+        services.AddScoped<SectionJudge>();       // client-criteria judge per section (eval loop, section scorecard)
         return services;
     }
 }

@@ -5,7 +5,6 @@ to [jurnal.md](jurnal.md).
 
 | ID | Priority | Item |
 |---|---|---|
-| DR-06 | P0 | **Evaluation loop.** Cases: the formal demo RFP, the DWH/BI pilot case (gitignored), 2–4 public DWH/BI tenders, 4–5 semi-synthetic variants of the pilot case (fictional companies, other source systems and stacks, built-in traps). Per case a hidden truth (facts for a simulated expert, built from the company KB). Loop: analyze → simulated expert answers open questions from the truth only → accept patches → score. Scores: truth coverage, invented figures, questions needed, judge score against the client's criteria, outline coverage (OUT-08). Case data under `data/` only. |
 | DR-07 | P1 | **Over-cautious output** (run 2026-11-13 on the formal demo RFP): references left 55× `[TBD]` although approved KB references match "portal *or* integration platform"; solution marks nearly every requirement "Partially met". Tune the references and solution playbooks; verify with DR-06. |
 | DR-01 | P1 | Critique and revise pass: an evaluator agent reviews the draft against the client's criteria and the playbook quality bar; the drafter revises once. |
 | DR-02 | P1 | Requirement coverage check: engine compares brief requirement IDs with the compliance matrix rows; missing IDs are errors; "Full" on a MUST without a source or confirmation is downgraded. |

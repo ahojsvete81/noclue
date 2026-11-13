@@ -3,6 +3,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { Header } from './components/Header'
 import { ArdelinLogo } from './components/ArdelinLogo'
 import { Empty } from './components/ui'
+import Eval from './pages/Eval'
 import Knowledge from './pages/Knowledge'
 import ProjectBoard from './pages/ProjectBoard'
 import Projects from './pages/Projects'
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/sections/:id" element={<SectionWorkspace />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/knowledge" element={<Knowledge />} />
+          <Route path="/eval" element={<Eval />} />
           <Route
             path="*"
             element={
