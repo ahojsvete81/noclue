@@ -436,3 +436,46 @@ public class CriterionScore
     public int Score { get; set; }                  // 1-5
     public string? Comment { get; set; }
 }
+
+// ---------- Section history (workspace W1, see .appdoc/workspace/README.md) ----------
+
+public static class ActorKind
+{
+    public const string Ai = "ai";
+    public const string Person = "person";
+}
+
+public static class RevisionOrigin
+{
+    public const string Draft = "draft";         // analysis / re-draft by the drafter
+    public const string Answers = "answers";     // accepted patch from the answer reviewer
+    public const string Assistant = "assistant"; // accepted patch from the section chat
+    public const string Manual = "manual";       // edited by a person
+    public const string Improve = "improve";     // judge / improve round (later)
+    public const string System = "system";       // backfill or a change made outside the history
+}
+
+/// <summary>One state of <see cref="Section.Content"/>: written on every content change / version bump (SectionHistory.Record).</summary>
+public class SectionRevision
+{
+    public int Id { get; set; }
+    public int SectionId { get; set; }
+    public int Version { get; set; }
+    public string Content { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string ActorKind { get; set; } = Data.ActorKind.Ai;   // ai | person
+    public string Actor { get; set; } = "AI";                   // "AI" or the person's name
+    public string Origin { get; set; } = RevisionOrigin.System; // RevisionOrigin.*
+    public string? Reason { get; set; }                         // one line: why
+    public int? PatchId { get; set; }
+    public List<string> QuestionIds { get; set; } = [];
+}
+
+/// <summary>Last time a person (persona name, no accounts) opened a section workspace.</summary>
+public class SectionVisit
+{
+    public int Id { get; set; }
+    public int SectionId { get; set; }
+    public string Viewer { get; set; } = "";
+    public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
+}

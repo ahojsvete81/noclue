@@ -32,6 +32,7 @@ public static class SectionEndpoints
             s.Content = req.Content ?? "";
             s.Version++;
             s.UpdatedAt = DateTime.UtcNow;
+            SectionHistory.Record(db, s, ActorKind.Person, Core.Who(req.Author), RevisionOrigin.Manual, "edited by hand");
             db.Log(s.ProjectId, s.Id, $"{Core.Who(req.Author)} edited the content of '{s.Title}' (v{s.Version})");
             await db.SaveChangesAsync();
             return Results.Ok(s);
@@ -154,6 +155,7 @@ public static class SectionEndpoints
             }
             s.Version++;
             s.Touch();
+            await SectionHistory.RecordPatchAsync(db, s, p);   // author = AI; who accepted it is p.DecidedBy (a separate change event)
             var author = Core.Who(req.Author);
             p.Status = "accepted";
             p.DecidedBy = author;

@@ -1,8 +1,8 @@
 # Section workspace — expert + AI collaboration (F1)
 
 Status: **in development** (F1, 2026-11-13). This file is the agreed design and API contract for the parallel work
-streams W1–W4; once they are merged it describes the current state. **W2 is implemented** (branch `dev/w2`, see
-"W2 — how it works" below); W1, W3, W4 are in progress.
+streams W1–W4; once they are merged it describes the current state. **W1 (history) and W2 (expectations, gates,
+review) are implemented** (see *W1 as built* and "W2 — how it works" below); W3, W4 are in progress.
 
 Visual design: Design canvas "NoClue – Section workspace" (3 screens: expert works on a section · what changed since my
 last visit · attachment → facts → table).
@@ -91,7 +91,7 @@ SectionReviewView = { sectionId, author, scores: { criterionId, score, comment }
 Code: [`Data/Expectations.cs`](../../src/NoClue.Api/Data/Expectations.cs) (deterministic, no LLM),
 [`Endpoints/WorkspaceEndpoints.cs`](../../src/NoClue.Api/Endpoints/WorkspaceEndpoints.cs), `SectionReview` in
 `Entities.cs` (table `SectionReviews`, one row per section, created by `Seed` on existing databases),
-paragraph rule in `Data/ParagraphsW2.cs` (copy until W1's `Data/Paragraphs.cs` is merged), per-requirement rows from
+paragraph rule in `Data/Paragraphs.cs` (copy until W1's `Data/Paragraphs.cs` is merged), per-requirement rows from
 `ComplianceCheck.Rows`.
 
 - **Expectations**, in this order: `instr` (bid manager instructions, when present) → `crit:Cn` (criteria of the plan
@@ -168,6 +168,45 @@ ParagraphAttribution = { index, heading: string | null, actorKind, actor, at, wh
 **Paragraphs**: the content split on blank lines; a markdown table or list is one paragraph; `heading` is the nearest
 preceding `#…` heading text. Both W1 and W2 use one shared splitter (`Data/Paragraphs.cs`, owned by W1; W2 may copy
 the same rule until merged).
+
+#### W1 as built
+
+- **Revisions** (`SectionRevisions` table, `Data/SectionHistory.cs`). `SectionHistory.Record(db, section, actorKind,
+  actor, origin, reason, patchId?, questionIds?)` is called wherever `Content` / `Version` changes:
+  - drafter (`AnalysisRunner`): actor `AI`, origin `draft`, reason `first draft` · `re-draft (new analysis)` ·
+    `re-draft with the new materials and answers` (single re-draft); the reset at the start of a new analysis writes
+    an empty `draft` revision `cleared for a new analysis` (only when the section had content);
+  - accepted patch (`POST /patches/{id}/accept`, `SectionHistory.RecordPatchAsync`): actor `AI`, origin `answers` /
+    `assistant`, reason = patch summary + `from Petra's answer` (names from the answered questions) or
+    `asked by Jiří in chat`; `patchId`, `questionIds`. Who accepted it is `patch.decidedBy`, shown as a separate
+    `approval` change event. An item-only patch still writes a revision (same content, new version);
+  - manual edit (`PUT /sections/{id}/content`): actor = the author, origin `manual`, reason `edited by hand`.
+- **Backfill**: on startup every section with content and no revision gets one (`origin = system`, reason
+  `before history was recorded`, `createdAt` = the section's `updatedAt`). On every history read, content that differs
+  from the last revision (a code path that does not record) gets a `system` revision `changed outside the history`,
+  so the history always ends at the current content.
+- **Visits** (`SectionVisits`, unique per section + viewer). `POST /visit` sets `lastSeenAt = now` and returns the
+  previous value. `GET /changes?viewer=` without `since` uses the stored `lastSeenAt`, so the UI either reads the
+  changes first and then posts the visit, or posts the visit first and passes `since = previousVisitAt`.
+- **Changes**: timeline = revisions, answers (`answeredAt`; `why` = the reviewer's note), accepted (`approval`) and
+  rejected (`patch-rejected`) patches by `decidedAt`, section / item approvals and `check` events (figure check,
+  requirement coverage, grounding audit) from the section's `AgentEvents`; newest first; window `since < at ≤ until`.
+  `ai.changes` / `people.changes` = number of timeline events of that side; summaries are grouped one-liners ("First
+  draft", "1 change from answers", "2 changed paragraphs", "Marek answered 1 question", "You accepted 1 AI change";
+  "You" when the actor is the `viewer`). `review` events come with W2. `scoreTrend` is always `[]` for now (no score
+  table yet; the judge adds it).
+- **Paragraph rule** (`Paragraphs.Split`, record `ContentParagraph { index, heading, text, kind }`, kind text · list ·
+  table · code): heading lines are not paragraphs, they end the paragraph above and set `heading`; list items or table
+  rows separated by blank lines stay one paragraph (same heading); a fenced code block is one paragraph; `---` acts
+  as a blank line; a table row directly under text starts a new paragraph. `index` counts paragraphs only (0-based).
+- **Attribution**: paragraphs of consecutive revisions are matched (`Paragraphs.Match`): equal text (whitespace
+  normalised) first, then word-set similarity (Dice) ≥ 0.35 under the same heading or ≥ 0.6 across headings, best
+  first, ties by position. A matched paragraph keeps its identity and is attributed to the last revision that changed
+  its text. An empty revision in the middle (analysis reset) is skipped, so paragraphs that survive a re-draft keep
+  their identity. The diff compares the revision at `since` (last one at or before it; none = empty content) with
+  now: `added` / `changed` carry the index in the current content, `removed` the index in the content at `since` and
+  the revision that removed it.
+- Extra route (additive, not in the contract above): `GET /sections/{id}/revisions` → `SectionRevision[]` newest first.
 
 ### W3 — closed-form questions
 

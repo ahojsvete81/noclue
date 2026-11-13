@@ -171,6 +171,7 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             var c = configs.FirstOrDefault(x => x.Key == s.ConfigKey);
             if (c is null) continue;
             s.Items = Outline.EffectiveChecklist(c, s).Select(i => new SectionItem { Key = i.Key, Text = i.Text, Weight = i.Weight }).ToList();
+            var hadContent = s.Content.Length > 0;
             s.Content = "";
             s.Questions = [];
             s.Status = SectionStatus.Pending;
@@ -180,6 +181,7 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             s.AgentUpdatedAt = DateTime.UtcNow;
             s.Version++;
             s.UpdatedAt = DateTime.UtcNow;
+            if (hadContent) SectionHistory.Record(db, s, ActorKind.Ai, SectionHistory.AiActor, RevisionOrigin.Draft, "cleared for a new analysis");
             var m = ExpertMatcher.Route(OwnerRule(c, Playbooks.Get(env.ContentRootPath, c.Key)), routing, useLoad: true);
             s.OwnerExpertId = m.Owner?.Id;
             s.OwnerReason = m.Reason;
@@ -302,6 +304,8 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
                 }
             var answered = includeExpertInput ? section.Questions.Where(q => q.Status == "answered").ToList() : [];
 
+            var draftReason = includeExpertInput ? "re-draft with the new materials and answers"
+                : await db.SectionRevisions.AnyAsync(r => r.SectionId == sectionId && r.Content != "", ct) ? "re-draft (new analysis)" : "first draft";
             section.Items = draft.Items;
             section.Content = draft.Content;
             section.Questions = [.. answered, .. draft.Questions.Where(q => q.ItemKey is null || draft.Items.First(i => i.Key == q.ItemKey).State != ItemState.Approved)];
@@ -311,6 +315,7 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             section.Status = SectionStatus.NeedsExpert;   // Apply sets needs_expert / ready_for_review
             section.Version++;
             section.UpdatedAt = DateTime.UtcNow;
+            SectionHistory.Record(db, section, ActorKind.Ai, SectionHistory.AiActor, RevisionOrigin.Draft, draftReason);
             Readiness.Apply(section);
             section.AgentState = AgentStates.Idle;
             section.AgentNote = $"Drafted · {section.ReadinessPct} % ready · {section.Questions.Count(q => q.Status == "open")} open questions" +

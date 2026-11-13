@@ -45,7 +45,7 @@ public static partial class Expectations
     public static ExpectationsView Build(Section s, IReadOnlyList<Section> outline, RfpBrief? brief, OutlinePlan? plan,
         Playbook? playbook, SectionReview? review)
     {
-        var paragraphs = ParagraphsW2.Split(s.Content);
+        var paragraphs = Paragraphs.Split(s.Content);
         var openQuestions = s.Questions.Where(q => q.Status == "open").ToList();
         var decisionKeys = (playbook?.DecisionItems ?? []).ToHashSet(StringComparer.Ordinal);
         var approved = s.Status == SectionStatus.Approved || review?.Verdict == ReviewVerdict.Approve;
@@ -252,7 +252,7 @@ public static partial class Expectations
     }
 
     /// <summary>The paragraph holding one of the quotes (whitespace and markdown emphasis ignored), else null.</summary>
-    public static int? ParagraphOfQuotes(List<ParagraphsW2.Paragraph> paragraphs, IEnumerable<SourceRef> sources)
+    public static int? ParagraphOfQuotes(List<ContentParagraph> paragraphs, IEnumerable<SourceRef> sources)
     {
         if (paragraphs.Count == 0) return null;
         var plain = paragraphs.Select(p => Plain(p.Text)).ToList();
