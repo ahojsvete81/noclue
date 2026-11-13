@@ -1,6 +1,6 @@
 # Drafting — how sections are written and checked
 
-Verified against the code on 2026-11-13 (DR-05 / DR-08, branch `dev/dr08` on `3334a0e`).
+Verified against the code on 2026-11-13 (DR-02 / DR-10 and DR-05 / DR-08 merged on main).
 
 ## Flow of an analysis (`POST /projects/{id}/analyze`)
 
@@ -11,12 +11,19 @@ Verified against the code on 2026-11-13 (DR-05 / DR-08, branch `dev/dr08` on `33
    playbook's routing rules and per-project load; tasks deleted.
 2. **RFP brief:** [`RfpBriefer`](../../src/NoClue.Api/Agents/RfpBriefer.cs) reads the RFP files (up to 60 000 chars
    in the prompt, `read_rfp` for the rest) and submits `submit_brief`: summary, client, objectives, scope,
-   requirements (ID, priority, category, short text), evaluation criteria with weights, qualification criteria,
-   dates, submission rules, commercial format, legal terms, constraints, ambiguities. Engine checks: every
-   requirement ID appears in the RFP; every ID with a prefix used ≥ 3 times in the RFP (FR-, NFR-, …) is listed
-   (missing ones are added from the RFP line after the correction round); weights sum to ~100 %. Stored as JSON in
-   `Projects.RfpBrief` (+ `RfpBriefAt`); reused when newer than the RFP files and built from the same number of
-   files. Failure is not fatal: sections are then drafted from the RFP text only.
+   requirements (ID, priority, category, short text), **issues** (entries of the client's issue / risk / problem
+   lists: ID, kind issue / risk / other, text), evaluation criteria with weights, qualification criteria, dates,
+   submission rules, commercial format, legal terms, constraints, ambiguities. Engine checks: every requirement and
+   issue ID appears in the RFP; every ID with a prefix used ≥ 3 times in the RFP (FR-, NFR-, ISS-, …) is listed in
+   exactly one of the two lists (missing ones are added from the RFP line after the correction round); weights sum
+   to ~100 %. Requirement vs. issue is decided per prefix by `RfpBriefer.ScanIds`: fixed prefixes (ISS, RISK, PRB,
+   … are issues; FR, NFR, REQ, SR, … are requirements), otherwise where the IDs key their rows (a sheet, heading or
+   ID column named "issues", "risks", "Probleme", "rizika", … vs. "requirements", "Anforderungen", …); an ID filed
+   in the wrong list is an error and is moved after the correction round. Prefixes the engine cannot classify are
+   left to the model. Issues go to every drafter as context ("not requirements, no compliance row"). Stored as JSON
+   in `Projects.RfpBrief` (+ `RfpBriefAt`, `version` 2); reused when newer than the RFP files, built from the same
+   number of files and of the current version (an older brief is rebuilt; read in the meantime with issue-prefixed
+   IDs moved to issues). Failure is not fatal: sections are then drafted from the RFP text only.
 3. **Drafting:** sections in dependency order (`dependsOn` + playbook `inputs.sections`), at most
    `Llm:MaxConcurrency` at a time, each by [`SectionDrafter`](../../src/NoClue.Api/Agents/SectionDrafter.cs)
    (reasoning effort `high`). Only sections included in the outline are drafted ([outline](../outline/README.md)).
@@ -38,10 +45,27 @@ Verified against the code on 2026-11-13 (DR-05 / DR-08, branch `dev/dr08` on `33
      expert answers, sections it builds on, the expert's current content on re-drafts; never winning sections) or be a declared
      calculation over corpus numbers. Integers below 10 and anything marked `[TBD …]` are skipped. After the
      correction round, unverified figures get `**[TBD: ověřit zdroj]**` / `**[TBD: verify source]**`.
+   - [`ComplianceCheck`](../../src/NoClue.Api/Agents/ComplianceCheck.cs) (deterministic, DR-02), when the brief has
+     requirements: a compliance matrix is a markdown table with an ID column holding brief requirement IDs and a
+     compliance / status column (Full / Partial / Alternative / Not offered and DE / CZ / PL equivalents). The section
+     that **holds the matrix** (`requirements-response`; `solution` when the outline has no requirements response;
+     never a part presented as slides) needs a row for every brief requirement: missing rows are errors, and after the
+     correction round they are appended as `**[TBD: answer]**` rows (no matrix at all → a new table). In any matrix a
+     MUST row marked **Full** needs `complianceEvidence` in the submit (`{id, sources}`; kb_document, kb_project,
+     material or an expert answer quoted verbatim; RFP quotes only restate the requirement) or an expert approval of
+     the `compliance-status` / `requirement-mapping` item (re-draft); otherwise it is an error, and after the
+     correction round the cell gets `**[TBD: confirm]**` (Full with a `[TBD]` marker from the drafter counts as open,
+     not as a claim). Rows for brief issues are an error (no correction applied). We mark instead of downgrading to
+     "Partial" because the claim may well be right (DR-07: the output is already over-cautious); the marker keeps it
+     visible to the architect, like an unverified figure. Result: `requirement coverage 38/41 answered (23/25 MUST)`
+     (answered = a row with a stated level; a `[TBD]` note next to the level still counts), rows added, Full claims
+     to be confirmed. The `coverage` / `requirement-mapping` item gets the count in its note and drops from `sourced`
+     to `drafted` when rows had to be added; the status item drops to `drafted` when Full claims were marked.
 5. **Apply:** items, content, questions saved; on a re-draft approved and expert-sourced items are kept;
    questions routed (playbook contributors per item, else owner); readiness by
    [`Readiness`](../../src/NoClue.Api/Data/Readiness.cs) (weighted share of sourced + approved items, never by the
-   model); tasks per section and person.
+   model); tasks per section and person. With a compliance matrix: event `<title> · requirement coverage …` and, for
+   the matrix holder, `· 38/41 requirements answered` in the section's agent note.
 
 ## Winning sections (examples)
 

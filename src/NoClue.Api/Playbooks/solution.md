@@ -1,7 +1,7 @@
 ---
 key: solution
 title: Proposed solution
-version: 1
+version: 2
 learnedFrom: "Hackathon v1, hand-written by the architecture lead; modelled on the Azure reference architecture and the data and integration patterns in the Ardelin group presentation 2026"
 owner:
   roles: [solution_architect]
@@ -56,7 +56,8 @@ Hosting region and DR, RPO/RTO, scaling for peak, monitoring and hand-over to op
 ### Compliance matrix
 | ID | Requirement (short) | Priority | Compliance | How / component | Note |
 |---|---|---|---|---|---|
-Compliance: Full / Partial / Alternative / Not offered. One row for every FR and NFR.
+Compliance: Full / Partial / Alternative / Not offered. One row for every requirement of the RFP brief (not for the
+client's issues and risks). When the outline has a separate requirements response, the matrix lives there: leave it out.
 ```
 
 Length: three to five pages including the matrix. Use the client's requirement IDs exactly.
@@ -109,7 +110,9 @@ the requirement, never that Ardelin meets it.
 ## Quality bar and pitfalls
 
 - Never mark a MUST requirement as "Full" without a sourced component or the architect's confirmation; a wrong
-  "Full" is worse than an honest "Partial", because it becomes a contractual obligation.
+  "Full" is worse than an honest "Partial", because it becomes a contractual obligation. The engine checks it: every
+  MUST row marked Full needs `complianceEvidence` (KB document, past project, material or a verbatim expert answer),
+  otherwise the cell is marked `[TBD: confirm]`. When this part holds the matrix, every requirement of the brief needs a row.
 - Client mandates (subscription, region, identity provider, SOC) beat Ardelin preferences. If they conflict with an
   Ardelin standard, raise it as a question, do not quietly design around it and do not quietly ignore it.
 - No technology that is not in the reference architecture or a past project without the architect's word.
