@@ -1,7 +1,8 @@
 # Section workspace — expert + AI collaboration (F1)
 
 Status: **in development** (F1, 2026-11-13). This file is the agreed design and API contract for the parallel work
-streams W1–W4; once they are merged it describes the current state.
+streams W1–W4; once they are merged it describes the current state. **W2 is implemented** (branch `dev/w2`, see
+"W2 — how it works" below); W1, W3, W4 are in progress.
 
 Visual design: Design canvas "NoClue – Section workspace" (3 screens: expert works on a section · what changed since my
 last visit · attachment → facts → table).
@@ -84,6 +85,51 @@ SectionReviewView = { sectionId, author, scores: { criterionId, score, comment }
   `{ message, gates: Gate[] }` unless `override: true` with a `comment` (recorded in `overriddenGates`).
 - `verdict: 'return'` sets the section back to `needs_expert` (or keeps it) and logs the comment.
 - The existing `POST /sections/{id}/approve` keeps working unchanged.
+
+#### W2 — how it works (implemented)
+
+Code: [`Data/Expectations.cs`](../../src/NoClue.Api/Data/Expectations.cs) (deterministic, no LLM),
+[`Endpoints/WorkspaceEndpoints.cs`](../../src/NoClue.Api/Endpoints/WorkspaceEndpoints.cs), `SectionReview` in
+`Entities.cs` (table `SectionReviews`, one row per section, created by `Seed` on existing databases),
+paragraph rule in `Data/ParagraphsW2.cs` (copy until W1's `Data/Paragraphs.cs` is merged), per-requirement rows from
+`ComplianceCheck.Rows`.
+
+- **Expectations**, in this order: `instr` (bid manager instructions, when present) → `crit:Cn` (criteria of the plan
+  entry with `sectionId` = this section, else the entry of the same standard type) → checklist items (`rfp-N` /
+  `user-N` = `client`, all others incl. `tpl-N` = `playbook`) → `req:<ID>` per brief requirement, only for the matrix
+  holder (`AnalysisRunner.OwnsComplianceMatrix`).
+- **Points**: raw weight per expectation, then `points = 100 · raw / Σ raw`, rounded to integers by largest remainder
+  (sum exactly 100). Raw weights: item = its weight (1, mandatory client item 2, `coverage` 3); criterion =
+  weight % / 10 (25 % → 2.5; min 0.5; 1 without a weight; not divided by the number of parts covering it);
+  requirement row = MUST 1 · SHOULD 0.5 · COULD / other 0.25; instructions = 2.
+- **State**: item `approved` / `sourced` → `done`; otherwise a playbook decision item (`decisionItems`) → `decision`;
+  `drafted` → `partial`; `missing` → `missing`. Requirement: no row or `[TBD: answer]` / empty level → `missing`; a
+  stated level with a `[TBD …]` marker in the status cell (`Full [TBD: confirm]`) or anywhere else in the row
+  ("Fully met" + `[TBD: provide the certificate]` in the how-we-meet-it column) → `partial`; a stated level without
+  markers → `done` (after the drafter's check an unmarked Full on a MUST row had evidence or an approved status item). Criterion: expert score
+  ≥ 4 → `done`, 3 → `partial`, 1–2 → `missing`; unscored → `done` when the section is approved, `missing` without
+  content, else `partial`. Instructions: `done` when approved, `missing` without content, else `partial`.
+- **Action** (null when done): decision → `decide`; an open question on the item → `answer` + `questionId`; text /
+  note naming a document of the bid (certificate, CV, form, declaration, signed letter, price sheet, DE / CZ
+  equivalents) → `upload`; naming something the KB holds (reference, case study, past project, experience, method)
+  → `kb`; otherwise `ai` (structure / style, or a re-draft asks what it lacks). Requirement: open question = one
+  naming the ID, else one on the coverage item (missing) / status item (partial); `partial` with a marked status cell
+  → `decide`; otherwise `answer` with that question, else `ai` (missing) / `decide` (partial). Criterion and
+  instructions → `ai`.
+- **Evidence / paragraph**: items carry their sources; the paragraph is the first one containing a source quote
+  (≥ 12 chars, first 80 compared, whitespace and emphasis ignored). Requirements: sources of any item whose ref or
+  quote names the ID; paragraph = the first one containing the ID (the matrix table).
+- **Gates**: `must` = `MustAnswered / MustTotal` from `ComplianceCheck.Summarize` (answered = row with a stated level,
+  a `[TBD]` note next to it still counts), blocking only for the matrix holder (other parts: ok, value
+  `in <holder title>`; without brief requirements `–`); `figures` = count of `[TBD: verify source]` /
+  `[TBD: ověřit zdroj]`, blocking; `tbd` = all other `[TBD …]` markers, not blocking; `length` = `Budget.Check`
+  (`4.1 / 5 p.`, `~3.2 p.` without budget, `9 / 15 slides`), blocking only when over; `decisions` = expectations in
+  state `decision`, not blocking.
+- **Review**: `PUT` merges scores by criterion (only criteria of the section; `score: null` clears one). `approve`
+  with failing blocking gates and no `override` + `comment` → 409 `{ message, gates }` with **all** gates and nothing
+  saved; with override the failing keys go to `overriddenGates`. `return` clears `overriddenGates`, sets
+  `needs_expert` (kept while drafting / pending). Events: scores, approval (naming overridden gates and the comment),
+  return, comment. The expert's approval also marks the instructions and unscored criteria `done`.
 
 ### W1 — history, last visit, changes
 
