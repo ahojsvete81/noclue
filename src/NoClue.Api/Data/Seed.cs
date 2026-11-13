@@ -88,6 +88,31 @@ public static class Seed
             ALTER TABLE dbo.KbDocuments ADD Language nvarchar(max) NULL;
         IF COL_LENGTH('dbo.KbDocuments', 'WhyWon') IS NULL
             ALTER TABLE dbo.KbDocuments ADD WhyWon nvarchar(max) NULL;
+        IF OBJECT_ID(N'dbo.SectionRevisions', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.SectionRevisions (
+                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_SectionRevisions PRIMARY KEY,
+                SectionId int NOT NULL,
+                Version int NOT NULL,
+                Content nvarchar(max) NOT NULL,
+                CreatedAt datetime2 NOT NULL,
+                ActorKind nvarchar(max) NOT NULL,
+                Actor nvarchar(max) NOT NULL,
+                Origin nvarchar(max) NOT NULL,
+                Reason nvarchar(max) NULL,
+                PatchId int NULL,
+                QuestionIds nvarchar(max) NOT NULL);
+            CREATE INDEX IX_SectionRevisions_SectionId_Id ON dbo.SectionRevisions (SectionId, Id);
+        END
+        IF OBJECT_ID(N'dbo.SectionVisits', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.SectionVisits (
+                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_SectionVisits PRIMARY KEY,
+                SectionId int NOT NULL,
+                Viewer nvarchar(200) NOT NULL,
+                LastSeenAt datetime2 NOT NULL);
+            CREATE UNIQUE INDEX IX_SectionVisits_SectionId_Viewer ON dbo.SectionVisits (SectionId, Viewer);
+        END
         """;
 
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)
@@ -97,6 +122,7 @@ public static class Seed
         if (reset && await db.Database.CanConnectAsync()) await db.Database.ExecuteSqlRawAsync(DropAllTables);
         await db.Database.EnsureCreatedAsync();
         await db.Database.ExecuteSqlRawAsync(AddNewColumns);
+        await SectionHistory.BackfillAsync(db);   // sections with content but no revision get one (W1 history)
 
         // Each table is seeded on its own when empty, so seed files added later still load on next start.
         var dir = Path.Combine(contentRoot, "Seed");

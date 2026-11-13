@@ -39,6 +39,8 @@ public static class ProjectEndpoints
             var sectionIds = db.Sections.Where(s => s.ProjectId == id).Select(s => s.Id);
             await db.SectionPatches.Where(p => sectionIds.Contains(p.SectionId)).ExecuteDeleteAsync();
             await db.ChatMessages.Where(m => sectionIds.Contains(m.SectionId)).ExecuteDeleteAsync();
+            await db.SectionRevisions.Where(r => sectionIds.Contains(r.SectionId)).ExecuteDeleteAsync();
+            await db.SectionVisits.Where(v => sectionIds.Contains(v.SectionId)).ExecuteDeleteAsync();
             await db.Sections.Where(s => s.ProjectId == id).ExecuteDeleteAsync();
             await db.ProjectFiles.Where(f => f.ProjectId == id).ExecuteDeleteAsync();
             await db.Tasks.Where(t => t.ProjectId == id).ExecuteDeleteAsync();

@@ -57,14 +57,17 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | GET | `/projects/{id}/export.docx` | – | DOCX of the included `document` parts in outline order (all included parts when none is a document) |
 | GET | `/projects/{id}/export.pptx` | – | PPTX (16:9) of the included `slides` parts: title slide, divider per part, one slide per `###` block (all included parts when none is slides) |
 | GET | `/sections/{id}` | – | `SectionDetail` |
-| PUT | `/sections/{id}/content` | `{ content, author }` | manual edit by the expert; `version++`; event |
+| PUT | `/sections/{id}/content` | `{ content, author }` | manual edit by the expert; `version++`; revision (`origin = manual`, actor = author); event |
 | POST | `/sections/{id}/files` | multipart `file`, `uploadedBy` | `FileSummary`; kind `material`, `sectionId` set; event |
 | POST | `/sections/{id}/items/{key}/approve` | `{ author }` | item state → `approved`; readiness recomputed (`Readiness.Apply`); event |
 | POST | `/sections/{id}/questions/{qid}/answer` | `{ answer, author }` | (agents track) question → `answered`, sets `answeredBy`, `answeredAt`, `agentVerdict = pending`. Items and readiness do **not** change: the agent reviews the answer (debounced ~5 s, see *Answer review*) and proposes a change. Closes the person's "Answer N questions in …" task when they have no open questions left in the section. Event. Returns `Section`. |
 | POST | `/sections/{id}/assign` | `{ expertId }` | changes `ownerExpertId`; event |
 | POST | `/sections/{id}/approve` | `{ author }` | status → `approved`; event |
-| POST | `/patches/{id}/accept` | `{ author }` | applies `newContent` (if not null) and `itemUpdates` (by key: state, note, sources); `version++`; readiness recomputed; patch `accepted`; event. For `origin = answers` also one event per item change with its `reason` ("Offer validity → sourced: …"). 409 if `baseVersion != section.version` or status is not `proposed` (e.g. `superseded`). |
+| POST | `/patches/{id}/accept` | `{ author }` | applies `newContent` (if not null) and `itemUpdates` (by key: state, note, sources); `version++`; readiness recomputed; patch `accepted`; revision (`origin = answers` / `assistant`, actor `AI`, reason = summary + whose answers / chat); event. For `origin = answers` also one event per item change with its `reason` ("Offer validity → sourced: …"). 409 if `baseVersion != section.version` or status is not `proposed` (e.g. `superseded`). |
 | POST | `/patches/{id}/reject` | `{ author }` | patch `rejected`; for `origin = answers` the answers stay recorded (verdict stays `used`); event |
+| POST | `/sections/{id}/visit` | `{ viewer }` | `{ previousVisitAt: string \| null }`; records now as the viewer's last visit (persona name). 400 without `viewer`. |
+| GET | `/sections/{id}/changes?since=<ISO>&viewer=` | – | `ChangesView` (shape in [`.appdoc/workspace/README.md`](../.appdoc/workspace/README.md), W1): counts and one-line summaries for AI vs. people, timeline (revisions, answers, accepted / rejected patches, section / item approvals, figure / coverage / grounding check events), paragraph diff between the content at `since` (last revision at or before it) and now with the revision that made each change, `current` attribution per paragraph, `scoreTrend` (empty until the judge exists). Without `since` the viewer's last recorded visit is used; without both, the whole history. 400 for an invalid `since`. |
+| GET | `/sections/{id}/revisions` | – | `SectionRevision[]` newest first (`{ id, sectionId, version, content, createdAt, actorKind, actor, origin, reason, patchId, questionIds }`) |
 | GET | `/tasks?expertId=` | – | `TaskView[]` (all when expertId missing) |
 | POST | `/tasks/{id}/done` | – | task `done` |
 | GET/POST | `/kb/experts` | `Expert` | list / create |
@@ -143,3 +146,6 @@ agentNote | patchId | followUpOf` (plus `assigneeExpertId | assigneeReason` from
 - Readiness % comes from `Readiness.Compute` over item states. The model never writes a percentage.
 - An item is `sourced` only with a source. RFP quotes must be literal substrings of the RFP text, otherwise it is downgraded to `drafted`.
 - The agent proposes, the expert decides: nothing the assistant suggests changes a section until a patch is accepted.
+- Every change of `Section.content` / `version` writes a `SectionRevision` through `SectionHistory.Record` (drafts and
+  accepted patches: actor `AI`; manual edits: the person). Who accepted a patch is `patch.decidedBy`, shown as its own
+  change event.

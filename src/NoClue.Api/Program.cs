@@ -39,6 +39,7 @@ api.MapPost("/admin/reset", async (NoClueDb db, IWebHostEnvironment env) =>
 
 api.MapProjectEndpoints();    // Endpoints/ProjectEndpoints.cs   (core API track)
 api.MapSectionEndpoints();    // Endpoints/SectionEndpoints.cs   (core API track)
+api.MapHistoryEndpoints();    // Endpoints/HistoryEndpoints.cs   (workspace W1: history, visits, changes)
 api.MapKnowledgeEndpoints();  // Endpoints/KnowledgeEndpoints.cs (core API track)
 api.MapPlaybookEndpoints();   // Endpoints/PlaybookEndpoints.cs  (section playbooks, Playbooks/*.md)
 api.MapAgentEndpoints();      // Agents/AgentEndpoints.cs        (agents track)
