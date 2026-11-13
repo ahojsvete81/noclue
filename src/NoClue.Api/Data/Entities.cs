@@ -346,6 +346,23 @@ public class SectionQuestion
     public string? AgentNote { get; set; }          // one sentence for the user: what the agent did with the answer and why
     public int? PatchId { get; set; }               // proposed change that uses this answer
     public string? FollowUpOf { get; set; }         // id of the question this one follows up
+    // Closed form (W3): how the expert answers. Old rows read as text / 0 points (JSON column, defaults apply).
+    public string Kind { get; set; } = QuestionKind.Text;   // text | confirm | choice | number | upload
+    public List<string> Options { get; set; } = [];         // choice: 2-5 options
+    public string? Suggestion { get; set; }                 // AI's proposed answer (confirm / choice / number)
+    public SourceRef? SuggestionSource { get; set; }        // where a suggestion with a figure comes from
+    public string? Unit { get; set; }                       // number: "%", "EUR / month", "MD"
+    public int Points { get; set; }                         // impact on the section (engine-computed), top 3 shown first
+}
+
+public static class QuestionKind
+{
+    public const string Text = "text";
+    public const string Confirm = "confirm";
+    public const string Choice = "choice";
+    public const string Number = "number";
+    public const string Upload = "upload";
+    public static readonly string[] All = [Text, Confirm, Choice, Number, Upload];
 }
 
 public class SectionPatch

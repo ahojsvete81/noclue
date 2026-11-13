@@ -1,8 +1,9 @@
 # Section workspace — expert + AI collaboration (F1)
 
 Status: **in development** (F1, 2026-11-13). This file is the agreed design and API contract for the parallel work
-streams W1–W4; once they are merged it describes the current state. **W1 (history) and W2 (expectations, gates,
-review) are implemented** (see *W1 as built* and "W2 — how it works" below); W3, W4 are in progress.
+streams W1–W4; once they are merged it describes the current state. **W1 (history), W2 (expectations, gates,
+review) and W3 (closed-form questions) are implemented** (see the "as built" parts below); W4 (UI) and W5 (AI score,
+Improve with AI) are in progress.
 
 Visual design: Design canvas "NoClue – Section workspace" (3 screens: expert works on a section · what changed since my
 last visit · attachment → facts → table).
@@ -224,6 +225,14 @@ points: number                   // impact on the section's score / readiness, u
 Answering stays `POST /sections/{id}/questions/{qid}/answer { answer, author }`: confirm = the suggestion text,
 choice = the chosen option (or free text for "other"), number = the value with unit, upload = the UI first uploads the
 file to `/sections/{id}/files` and answers `"uploaded: <file name>"`. The answer reviewer handles all of them.
+
+**State: implemented (W3, 2026-11-13).** Fields as above on `SectionQuestion` (JSON column `Sections.Questions`, so no
+schema change; old rows read as `text` / 0 points). Produced by the drafter and by the answer reviewer's follow-ups
+(`followUpForm`); the assistant creates no questions and only sees the forms. Validation, points, duplicate merge and
+the cap of 5 open questions per draft are deterministic in
+[`QuestionForms`](../../src/NoClue.Api/Agents/QuestionForms.cs); details in
+[drafting → Questions](../drafting/README.md#questions-closed-form-w3). Extras beyond the contract: a bare "yes" also
+confirms a `confirm` suggestion; `points` is 0–100.
 
 ### W4 — UI
 

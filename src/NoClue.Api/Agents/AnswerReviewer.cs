@@ -77,9 +77,10 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
 
     // ---------- one review run ----------
 
-    private sealed record Review(string QuestionId, string Verdict, string Note, string? FollowUp);
+    /// <summary>FollowUpForm carries the closed form of the follow-up (kind, options, suggestion, unit), validated.</summary>
+    private sealed record Review(string QuestionId, string Verdict, string Note, string? FollowUp, SectionQuestion? FollowUpForm = null);
     private sealed record ReviewResult(List<Review> Reviews, string? NewContent, List<ItemUpdate> Updates, string Summary, List<(string Key, string Note)> CrossNotes,
-        PatchFigureResult Figures);
+        PatchFigureResult Figures, List<string> DroppedSuggestions);
 
     /// <summary>Figure sources of the section besides the answers (DR-08): KB, RFP, materials, sections it builds on, current content.</summary>
     private sealed record FigureContext(List<string> Corpus, List<DateOnly> Dates, string Language);
@@ -129,7 +130,8 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         {
             Name = "answer-reviewer",
             SystemPrompt = SystemPrompt,
-            Tools = [SharedTools.SearchKnowledge(ctx, config is null ? [] : SectionDrafter.BoostTags(config, playbook)), SharedTools.ReadRfp(ctx)],
+            Tools = [SharedTools.SearchKnowledge(ctx, config is null ? [] : SectionDrafter.BoostTags(config, playbook)), SharedTools.ReadRfp(ctx),
+                     SharedTools.ReadMaterials(ctx.Materials.Where(m => m.SectionId == s.Id).ToList())],
             TerminalTool = "submit_review",
             TerminalDescription = "Submit the review: a verdict per answer, follow-up questions, the proposed new content and item updates. Ends the run.",
             TerminalSchema = ReviewSchema,
@@ -166,6 +168,9 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         await ApplyAsync(db, section, pending, result, ctx);
     }
 
+    /// <summary>The answer as a statement: "yes" to a confirm question states the suggestion (W3).</summary>
+    private static string Statement(SectionQuestion q) => QuestionForms.Statement(q);
+
     private async Task ApplyAsync(NoClueDb db, Section section, List<SectionQuestion> pending, ReviewResult r, KnowledgeContext ctx)
     {
         var used = r.Reviews.Where(x => x.Verdict == AnswerVerdict.Used).ToList();
@@ -189,6 +194,9 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
 
         var followUps = new List<SectionQuestion>();
         var answerEvents = new List<string>();
+        var brief = RfpBrief.FromJson(ctx.Project.RfpBrief);
+        var criteriaWeight = QuestionForms.CriteriaWeight(ctx.Project, section.Id, brief);
+        foreach (var d in r.DroppedSuggestions) answerEvents.Add($"{section.Title} · follow-up suggestion dropped, no source for its figure: {d}");
         foreach (var rv in r.Reviews)
         {
             var q = section.Questions.FirstOrDefault(x => x.Id == rv.QuestionId);
@@ -205,6 +213,17 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
                 AssigneeExpertId = answerer?.Id ?? q.AssigneeExpertId,
                 AssigneeReason = answerer is not null ? $"Follow-up to {answerer.Name}'s answer" : q.AssigneeReason,
             };
+            if (rv.FollowUpForm is { } form)
+            {
+                f.Kind = form.Kind; f.Options = form.Options; f.Suggestion = form.Suggestion; f.SuggestionSource = form.SuggestionSource; f.Unit = form.Unit;
+            }
+            f.Points = QuestionForms.Points(f, section.Items, brief, criteriaWeight);
+            // one question per fact: a follow-up that repeats an open question is not asked again
+            if (section.Questions.Where(x => x.Status == "open").Concat(followUps).Any(x => QuestionForms.Duplicate(x, f)))
+            {
+                answerEvents.Add($"{section.Title} · follow-up \"{EventWriter.Trim(f.Text, 80)}\" not asked: an open question already asks it");
+                continue;
+            }
             followUps.Add(f);
         }
         section.Questions.AddRange(followUps);
@@ -261,6 +280,7 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         else errors.Add("reviews must be an array");
 
         var reviews = new List<Review>();
+        var formEls = new List<(SectionQuestion Form, JsonElement El)>();
         foreach (var q in pending)
         {
             if (!byId.TryGetValue(q.Id, out var el))
@@ -277,7 +297,13 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
                 errors.Add($"question '{q.Id}': verdict must be used, insufficient or conflict");
                 verdict = AnswerVerdict.Insufficient;
             }
-            if (verdict == AnswerVerdict.Used && IsNonAnswer(q.Answer!))
+            // "uploaded: <file>" must name a material of this section (the UI uploads it first)
+            if (verdict == AnswerVerdict.Used && QuestionForms.UploadedFile(q.Answer) is { } file && QuestionForms.UploadedMaterial(ctx, s.Id, file) is null)
+            {
+                errors.Add($"question '{q.Id}': the file \"{file}\" is not among the section's materials; use insufficient and ask for the upload");
+                verdict = AnswerVerdict.Insufficient;
+            }
+            if (verdict == AnswerVerdict.Used && IsNonAnswer(q.Answer!) && Statement(q) == q.Answer)
             {
                 errors.Add($"question '{q.Id}': the answer \"{q.Answer}\" does not give the information; use insufficient and ask a follow-up");
                 verdict = AnswerVerdict.Insufficient;
@@ -292,12 +318,22 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
                 errors.Add($"question '{q.Id}': note is required (one sentence for the user)");
                 note = verdict == AnswerVerdict.Used ? "Used in the proposed change." : "Not enough to update the section; a follow-up was asked.";
             }
-            reviews.Add(new Review(q.Id, verdict, note, verdict == AnswerVerdict.Used ? null : follow));
+            // A partial answer is used for what it gives; the follow-up asks only for the rest.
+            SectionQuestion? form = null;
+            if (follow.Length > 0 && el.TryGetProperty("followUpForm", out var fe) && fe.ValueKind == JsonValueKind.Object)
+            {
+                form = new SectionQuestion { Text = follow, ItemKey = q.ItemKey };
+                formEls.Add((form, fe));
+            }
+            reviews.Add(new Review(q.Id, verdict, note, follow.Length == 0 ? null : follow, form));
         }
 
-        // Only answers judged "used" may be cited; "don't know" can never source an item.
-        var usedTexts = reviews.Where(r => r.Verdict == AnswerVerdict.Used).Select(r => pending.First(q => q.Id == r.QuestionId).Answer!).ToList();
+        // Only answers judged "used" may be cited; "don't know" can never source an item. "Yes" to a confirm states the suggestion.
+        var usedQs = reviews.Where(r => r.Verdict == AnswerVerdict.Used).Select(r => pending.First(q => q.Id == r.QuestionId)).ToList();
+        var usedTexts = usedQs.Select(q => q.Answer!).Concat(usedQs.Where(q => Statement(q) != q.Answer).Select(Statement)).ToList();
         var check = new GroundingCheck(ctx, usedTexts, s.Id, pb?.DecisionItems, expertQuoteRequired: true);
+        var forms = new QuestionForms.Reader(ctx, new GroundingCheck(ctx, usedTexts, s.Id), figures.Dates);
+        foreach (var (form, fe) in formEls) forms.Apply(fe, form);
         var updates = new List<ItemUpdate>();
         if (args.TryGetProperty("itemUpdates", out var ups) && ups.ValueKind == JsonValueKind.Array)
             foreach (var u in ups.EnumerateArray())
@@ -337,10 +373,10 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         var summary = AgentLoop.Str(args, "summary").Trim();
         if (summary.Length == 0) summary = "Update based on expert answers";
         if (final && fig.Note() is { } figNote) summary += $" ({figNote})";
-        return new ReviewResult(reviews, newContent, updates, summary, cross, fig);
+        return new ReviewResult(reviews, newContent, updates, summary, cross, fig, forms.Dropped);
     }
 
-    private const string SystemPrompt = """
+    private static readonly string SystemPrompt = """
 You are the NoClue review agent. Experts of our bid team answered questions about ONE section of a proposal that answers
 a customer RFP. You review every answer and turn the usable ones into ONE proposed change of the section. You never apply
 anything yourself: the section owner accepts or rejects your change.
@@ -351,8 +387,20 @@ For each answer decide a verdict:
 - "conflict": it contradicts the RFP, the knowledge base, the current content or another answer.
 note: ONE plain sentence for the user saying what you did with the answer and why, e.g.
   "Used: the total of EUR 1.35 M is now in the price table." / "Not enough: no figure was given, so I asked for the total price."
-followUp (required for insufficient and conflict): one concrete question the same expert can answer in one or two sentences.
+A PARTIAL answer (some of what was asked) is "used": work in what it gives and ask a followUp only for the rest. Never
+  discard the known part because something is missing.
+followUp (required for insufficient and conflict, optional for used when part is still open): ONE concrete question for ONE
+  missing fact that the same expert can answer in one click or one sentence.
   For a conflict, name both sides ("The RFP says 30 June 2027, your answer says 1 September 2027 — which date do we commit to?").
+followUpForm: the closed form of the follow-up (kind confirm / choice / number / upload / text, options, suggestion,
+  suggestionSource, unit), see "Question form" below. Do not repeat a question that is still open.
+
+How answers come in (closed-form questions; the task shows each question's form):
+- confirm: the answer is the suggestion text (or "yes") = the expert confirms the suggestion; anything else is their correction.
+- choice: the answer is the chosen option, or free text for "other".
+- number: the value with its unit.
+- upload: "uploaded: <file name>"; the file is a material of this section, its text is in the task (read_materials for more).
+  Cite it as kind "material" with a verbatim quote from the file; figures from the file count as sourced.
 
 newContent: the FULL markdown body of the section with the used answers woven in (replace the matching **[TBD …]**
 placeholders, keep everything else as it is). Omit it when no answer is used.
@@ -373,15 +421,18 @@ A figure you calculated (a total, a price incl. VAT, a monthly fee x 24) goes in
 source numbers. A figure from an answer judged insufficient or conflict is not a source: keep **[TBD: ...]** there.
 When the task contains an RFP brief, use its requirement IDs exactly and keep to its submission rules and constraints. Write the section content in the RFP language; notes and follow-up questions in the language of the answers.
 Use search_knowledge / read_rfp only if you need to check an answer. Then call submit_review once.
-""";
 
-    private const string ReviewSchema = """
+%QUESTION_FORM%
+""".Replace("%QUESTION_FORM%", QuestionForms.PromptRules);
+
+    private static readonly string ReviewSchema = """
 {"type":"object","properties":{
  "reviews":{"type":"array","items":{"type":"object","properties":{
    "questionId":{"type":"string"},
    "verdict":{"type":"string","enum":["used","insufficient","conflict"]},
    "note":{"type":"string","description":"One sentence for the user: what you did with the answer and why."},
-   "followUp":{"type":"string","description":"Required for insufficient / conflict."}},"required":["questionId","verdict","note"]}},
+   "followUp":{"type":"string","description":"Required for insufficient / conflict; for a partial used answer the open rest. One fact."},
+   "followUpForm":{"type":"object","description":"closed form of the follow-up","properties":{%QUESTION_FORM%}}},"required":["questionId","verdict","note"]}},
  "newContent":{"type":"string","description":"Full new markdown body of the section, or omit."},
  "itemUpdates":{"type":"array","items":{"type":"object","properties":{
    "key":{"type":"string"},
@@ -399,7 +450,7 @@ Use search_knowledge / read_rfp only if you need to check an answer. Then call s
  "crossSectionNotes":{"type":"array","items":{"type":"object","properties":{
    "sectionKey":{"type":"string"},"note":{"type":"string"}},"required":["sectionKey","note"]}}},
  "required":["reviews","summary"]}
-""";
+""".Replace("%QUESTION_FORM%", QuestionForms.FormProperties);
 
     private static string BuildTask(Section s, SectionConfig? cfg, Playbook? pb, List<SectionQuestion> pending, KnowledgeContext ctx,
         List<(string Key, string Title, int Readiness)> others)
@@ -422,13 +473,19 @@ Use search_knowledge / read_rfp only if you need to check an answer. Then call s
         {
             sb.AppendLine($"- questionId {q.Id}{(q.ItemKey is null ? "" : $" (item {q.ItemKey})")}{(q.FollowUpOf is null ? "" : $" (follow-up of {q.FollowUpOf})")}");
             sb.AppendLine($"  Question: {q.Text}");
+            if (q.Kind != QuestionKind.Text) sb.AppendLine($"  Form: {QuestionForms.FormLine(q)}");
             sb.AppendLine($"  Answered by {q.AnsweredBy ?? "an expert"}: {q.Answer}");
+            if (Statement(q) != q.Answer) sb.AppendLine($"  = the expert confirms the suggestion: {Statement(q)}");
+            if (QuestionForms.UploadedFile(q.Answer) is { } file)
+                sb.AppendLine(QuestionForms.UploadedMaterial(ctx, s.Id, file) is { } m
+                    ? $"  Uploaded file material:{m.Id} {m.FileName} ({m.Text.Length} chars):\n<<<\n{EventWriter.Trim(m.Text, 6000)}\n>>>"
+                    : $"  The file \"{file}\" is NOT among this section's materials (upload missing or failed).");
         }
         var open = s.Questions.Where(q => q.Status == "open").ToList();
         if (open.Count > 0)
         {
             sb.AppendLine("\nOther open questions (do not repeat them as follow-ups):");
-            foreach (var q in open) sb.AppendLine($"- {q.Text}{(q.ItemKey is null ? "" : $" (item {q.ItemKey})")}");
+            foreach (var q in open) sb.AppendLine($"- {q.Text}{(q.ItemKey is null ? "" : $" (item {q.ItemKey})")}{(q.Kind == QuestionKind.Text ? "" : $" [{q.Kind}]")}");
         }
         var earlier = s.Questions.Where(q => q.Status == "answered" && q.AgentVerdict is not null && q.AgentVerdict != AnswerVerdict.Pending).ToList();
         if (earlier.Count > 0)

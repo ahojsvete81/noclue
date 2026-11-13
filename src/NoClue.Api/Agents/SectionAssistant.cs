@@ -208,7 +208,9 @@ Rules
         if (s.Questions.Count > 0)
         {
             sb.AppendLine("\nQuestions for the expert:");
-            foreach (var q in s.Questions) sb.AppendLine($"- [{q.Status}] {q.Text}{(q.ItemKey is null ? "" : $" (item {q.ItemKey})")}{(q.Answer is null ? "" : $" → {q.Answer}")}");
+            foreach (var q in s.Questions)
+                sb.AppendLine($"- [{q.Status}] {q.Text}{(q.ItemKey is null ? "" : $" (item {q.ItemKey})")}{(q.Kind == QuestionKind.Text ? "" : $" [{QuestionForms.FormLine(q)}]")}" +
+                              $"{(q.Answer is null ? "" : $" → {q.Answer}")}{(QuestionForms.Statement(q) != (q.Answer ?? "") ? $" (confirms: {QuestionForms.Statement(q)})" : "")}");
         }
         sb.AppendLine(materials.Count == 0 ? "\nNo materials uploaded for this section." : "\nMaterials uploaded for this section (use read_materials): " + string.Join(", ", materials.Select(m => $"material:{m.Id} {m.FileName}")));
         sb.AppendLine($"\nCurrent content:\n<<<\n{(s.Content.Length == 0 ? "(empty)" : EventWriter.Trim(s.Content, 8000))}\n>>>");
