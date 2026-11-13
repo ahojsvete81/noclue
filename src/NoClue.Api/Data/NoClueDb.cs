@@ -20,6 +20,8 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
     public DbSet<SectionReview> SectionReviews => Set<SectionReview>();
     public DbSet<SectionRevision> SectionRevisions => Set<SectionRevision>();
     public DbSet<SectionVisit> SectionVisits => Set<SectionVisit>();
+    public DbSet<SectionAiScore> SectionAiScores => Set<SectionAiScore>();
+    public DbSet<SectionImproveRound> SectionImproveRounds => Set<SectionImproveRound>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -82,6 +84,20 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
         {
             e.Property(x => x.Viewer).HasMaxLength(200);
             e.HasIndex(x => new { x.SectionId, x.Viewer }).IsUnique();
+        });
+        b.Entity<SectionAiScore>(e =>
+        {
+            e.HasIndex(x => new { x.SectionId, x.Id });
+            e.Property(x => x.PerCriterion).AsJson();
+            e.Property(x => x.Findings).AsJson();
+        });
+        b.Entity<SectionImproveRound>(e =>
+        {
+            e.HasIndex(x => new { x.SectionId, x.Id });
+            e.Property(x => x.Outcomes).AsJson();
+            e.Property(x => x.QuestionIds).AsJson();
+            e.Property(x => x.Decisions).AsJson();
+            e.Property(x => x.OpenPoints).AsJson();
         });
     }
 }

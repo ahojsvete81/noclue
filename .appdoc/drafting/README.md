@@ -129,6 +129,10 @@ delivery approach), added on startup to a database that has no winning sections 
   ("figures only from the chat (author), no document backs them: …"). Every catch writes an `info` event
   "figure check: …".
 - **Re-draft of one section:** `POST /sections/{id}/analyze` uses the stored brief (not rebuilt).
+- **AI score and Improve with AI** (workspace W5, closes DR-01): every part is scored once by `SectionJudge` at the end
+  of an analysis (stored per version); "Improve with AI" triages the judge's findings into ONE checked patch (origin
+  `improve`), ≤ 3 one-fact questions and decisions for the bid manager — see
+  [workspace README](../workspace/README.md) ("W5 as built").
 
 ## LLM
 

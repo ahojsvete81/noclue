@@ -20,6 +20,8 @@ public static class AgentServices
         services.AddSingleton<OutlineService>();
         services.AddScoped<SectionAssistant>();
         services.AddScoped<SectionJudge>();       // client-criteria judge per section (eval loop, section scorecard)
+        services.AddSingleton<SectionScorer>();   // stored AI score per section (workspace W5)
+        services.AddSingleton<SectionImprover>(); // Improve with AI rounds (workspace W5)
         return services;
     }
 }

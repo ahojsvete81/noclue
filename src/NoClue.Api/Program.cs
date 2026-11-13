@@ -47,6 +47,7 @@ api.MapPlaybookEndpoints();   // Endpoints/PlaybookEndpoints.cs  (section playbo
 api.MapAgentEndpoints();      // Agents/AgentEndpoints.cs        (agents track)
 api.MapEvalEndpoints();       // Eval/EvalEndpoints.cs           (evaluation loop)
 api.MapWorkspaceEndpoints();  // Endpoints/WorkspaceEndpoints.cs (section workspace W2: expectations, gates, review)
+api.MapScoreEndpoints();      // Endpoints/ScoreEndpoints.cs     (section workspace W5: AI score, Improve with AI)
 
 app.MapFallbackToFile("index.html");
 app.Run();

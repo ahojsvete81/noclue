@@ -2,6 +2,45 @@
 
 Newest first.
 
+## 2026-11-13 — W5 AI scorecard and Improve with AI (branch `dev/w5`)
+- **Why:** the expert needs the AI's advisory score next to their own, a visible score trend, and one button that
+  improves what the AI can improve without inventing facts and asks only what only the expert knows.
+- **What:** tables `SectionAiScores` / `SectionImproveRounds` ([`Data/AiScores.cs`](../../src/NoClue.Api/Data/AiScores.cs));
+  [`SectionScorer`](../../src/NoClue.Api/Agents/SectionScorer.cs) (the eval loop's `SectionJudge`, stored per version,
+  auto-score once per section at the end of an analysis, manual, after an accepted improve patch);
+  [`SectionImprover`](../../src/NoClue.Api/Agents/SectionImprover.cs) (score reuse, one agent run that triages the
+  findings into ONE checked patch with origin `improve`, ≤ 3 one-fact questions via W3's `QuestionForms`, decisions for
+  the bid manager; stop rule < 3 points over two rounds); routes `GET`/`POST /sections/{id}/score`,
+  `GET`/`POST /sections/{id}/improve` ([`ScoreEndpoints`](../../src/NoClue.Api/Endpoints/ScoreEndpoints.cs)). Wired into
+  W2 (`aiScore` / `aiRationale` / `aiLosingPoints`, `ai-decision:N` expectations) and W1 (`score` timeline events,
+  `scoreTrend`, revision origin `improve`). Client functions in `web/src/api/score.ts` (no UI: W4 owns the page).
+- **Verified:** own instance (DB `NoClue_W5`, port 5125), formal demo RFP (Moravia Logistics + Annex A), outline
+  proposed, analysis: 14 of 14 parts scored automatically, 14 LLM calls, average 34 / 100 (cover letter 40, executive
+  summary 30, understanding 72, solution 60, requirements response 40, delivery 40, operations 26, team 20, references 0,
+  commercial 0, assumptions 66, risks 60, legal 20, qualification 0). A second analysis started by mistake from the test
+  script re-scored all parts (15 calls, average 34 again, but per part up to ±30: solution 60 → 40). Solution part:
+  `/expectations` C2 aiScore 2 / 5 with rationale and 4 losing points; the owner answered 3 closed questions, two
+  `answers` patches accepted (re-score at the improve start: 40). Improve rounds (owner Marek, bid manager Jana):
+
+  | Round | Score before | Result | Score after accept | LLM calls (tokens in / out) |
+  |---|---|---|---|---|
+  | 1 | 40 (new) | patch dropped by the `[TBD]` check (it removed a duplicated placeholder), 1 question (cap: 4 open), 2 decisions, 2 findings skipped as already asked | – | 5 (70 k / 11 k) |
+  | 2 | 40 (reused) | change #3, 2 compliance fixes from the RFP / KB, 2 decisions | 60 | 3 (41 k / 8.5 k) |
+  | 3 | 60 (reused) | patch dropped again (same duplicate placeholder) → rule changed to distinct texts | – | 3 (47 k / 9 k) |
+  | 4 | 60 (reused) | change #4, 3 fixes (incl. the style finding), 1 decision | 80 | 3 (49 k / 8.7 k) |
+  | 5 | 80 (reused) | change #5, 3 fixes, 1 decision | 65 (C2 4 / 5, C3 newly applicable 2 / 5) | 3 (49 k / 9.6 k) |
+  | 6 | 65 (reused) | change #6, 3 fixes; rejected by the owner | – | 3 (52 k / 10 k) |
+  | 7 | 65 (fresh) | **stopped**, 200 at once: "AI cannot improve this much further (AI score 80 → 65 over the last two rounds) — open points for the expert: answer …; decide: …" | – | 0 |
+
+  Accept re-score: 1 call each. `scoreTrend` of the solution: 60, 40, 40, 60, 80, 65; timeline `score` events "AI score
+  40 → 60 (v8) · after accepting change #3", revision v8 origin `improve` "… · Improve with AI asked by Marek"; AI
+  summary "3 changes from Improve with AI", "AI score 60 → 65". Also: 409 while scoring / improving, 409 while change
+  #6 waited, 400 for an excluded section, 404s; manual `POST /score` (the same unchanged version: 80 → 72); tables
+  dropped on the existing DB → re-created by `Seed` on startup.
+- **Impact:** W4 can show the AI score, trend and the Improve button (`web/src/api/score.ts`). Eval runs pay one judge
+  call per part extra after the analysis unless `Score__AfterAnalysis=false`. The judge noise (±8 on the same content,
+  steps of 20 for single-criterion parts) is larger than the stop threshold.
+
 ## 2026-11-13 — W4 section workspace UI (branch dev/w4)
 
 - New section page layout after the approved canvas (screens 1 and 2): header with stepper, AI / expert score badges,

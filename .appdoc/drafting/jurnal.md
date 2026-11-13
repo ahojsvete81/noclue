@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-11-13 — DR-01 critique and revise → Improve with AI (workspace W5; branch `dev/w5`)
+- **Why:** DR-01 asked for an evaluator that reviews a draft against the client's criteria and a revision pass. The
+  section judge of the eval loop (DR-06) is that evaluator; the revision is now an expert-triggered round instead of an
+  automatic second drafter pass, so the expert keeps the verdict and the cost stays per click.
+- **What:** `SectionJudge` scores are stored per section version (`SectionScorer`; automatically once per part after the
+  analysis). `SectionImprover` triages the judge's findings: style / structure / length and compliance it can fix from
+  existing sources → ONE patch (origin `improve`) with the drafter's figure check, placeholders kept unless a source fills
+  them, compliance rows kept, length budget; missing facts → ≤ 3 one-fact closed questions to the owner (W3); decisions →
+  the bid manager. Stop rule: < 3 points over two rounds. Details: [workspace README](../workspace/README.md) ("W5 as
+  built").
+- **Verified:** demo RFP, solution part 40 → 60 → 80 → 65 over four accepted / one rejected change, then stopped; see the
+  [workspace journal](../workspace/jurnal.md). 3–5 LLM calls per round.
+- **Impact:** DR-01 closed (removed from the roadmap). Not done: an automatic critique pass inside the drafter; the judge
+  is noisy (same content 72 / 80), so a gain of a few points is not a signal.
+
 ## 2026-11-13 — Closed-form questions (W3; branch `dev/w3`)
 - **Why:** free-text, often compound questions (~6 per section, up to 10) flooded the experts; partial answers to
   compound questions got lost in follow-ups.

@@ -131,7 +131,7 @@ public static class SectionEndpoints
             return Results.Ok(s);
         });
 
-        api.MapPost("/patches/{id:int}/accept", async (NoClueDb db, int id, AuthorRequest req) =>
+        api.MapPost("/patches/{id:int}/accept", async (NoClueDb db, SectionScorer scorer, int id, AuthorRequest req) =>
         {
             var p = await db.SectionPatches.FindAsync(id);
             if (p is null) return Results.NotFound();
@@ -168,6 +168,8 @@ public static class SectionEndpoints
                     db.Log(s.ProjectId, s.Id, $"{item?.Text ?? u.Key} → {item?.State ?? u.State}" + (string.IsNullOrWhiteSpace(u.Reason) ? "" : $": {u.Reason}"));
                 }
             await db.SaveChangesAsync();
+            // an accepted Improve with AI change is re-scored (W5); other changes are scored on demand only (cost)
+            if (p.Origin == PatchOrigin.Improve) scorer.Start(s.Id, ScoreTrigger.Accept, $"after accepting change #{p.Id}", p.Id);
             return Results.Ok(new { patch = p, section = s });
         });
 

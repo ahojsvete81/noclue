@@ -131,7 +131,11 @@ public static class WorkspaceEndpoints
         var outline = await db.Sections.AsNoTracking().Where(x => x.ProjectId == s.ProjectId && x.Included).ToListAsync();
         var review = await db.SectionReviews.FirstOrDefaultAsync(r => r.SectionId == id);
         var playbook = Playbooks.Get(env.ContentRootPath, s.ConfigKey);
-        var view = Expectations.Build(s, outline, RfpBrief.FromJson(project.RfpBrief), OutlinePlan.FromJson(project.OutlinePlan), playbook, review);
+        // W5: the latest AI score and the decisions of the last finished Improve with AI round
+        var aiScore = await db.SectionAiScores.AsNoTracking().Where(x => x.SectionId == id).OrderByDescending(x => x.Id).FirstOrDefaultAsync();
+        var decisions = await db.SectionImproveRounds.AsNoTracking().Where(x => x.SectionId == id && x.Status == ImproveStatus.Done)
+            .OrderByDescending(x => x.Id).Select(x => x.Decisions).FirstOrDefaultAsync();
+        var view = Expectations.Build(s, outline, RfpBrief.FromJson(project.RfpBrief), OutlinePlan.FromJson(project.OutlinePlan), playbook, review, aiScore, decisions);
         return (s, view, review);
     }
 }
