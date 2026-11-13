@@ -70,7 +70,7 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | GET/POST | `/kb/experts` | `Expert` | list / create |
 | PUT/DELETE | `/kb/experts/{id}` | `Expert` | update / delete |
 | GET/POST | `/kb/projects`, PUT/DELETE `/kb/projects/{id}` | `KbProject` | same pattern |
-| GET/POST | `/kb/documents`, PUT/DELETE `/kb/documents/{id}` | `KbDocument` | same pattern |
+| GET/POST | `/kb/documents`, PUT/DELETE `/kb/documents/{id}` | `KbDocument` | same pattern. `type` includes `winning-section` (a section of a proposal we won) with `sectionKey` (section type key), `language` (`en` · `de` · `cs` · `sk` · `pl`) and `whyWon`; these three fields are null for other types. Winning sections are a pattern for the drafter only, never searched or accepted as a source. |
 | GET | `/kb/sections` | – | `SectionConfig[]` ordered |
 | PUT | `/kb/sections/{key}` | `SectionConfig` | update |
 
@@ -82,7 +82,7 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | POST | `/projects/{id}/analyze` | – | 202 `{ started: true }`. Background run: project `analyzing` → `analyzed` / `failed`. Assigns section owners (expert matcher), drafts every section (items, content, questions), readiness via `Readiness.Apply`, routes questions (playbook contributors, else owner: `assigneeExpertId`, `assigneeReason`) and creates tasks per section and person: owner "Complete <section>", contributors "Answer N questions in <section>". Writes `AgentEvent`s all along. Re-running resets sections and tasks. |
 | POST | `/sections/{id}/analyze` | – | 202; re-drafts one section (uses uploaded materials too) |
 | POST | `/sections/{id}/review-answers` | – | 202 `{ started: true }`. Reviews the section's pending answers now (no debounce). Manual fallback. |
-| POST | `/sections/{id}/chat` | `{ author, message }` | `ChatResult`. The assistant may call `propose_patch`; the patch is stored as `proposed` and never applied without `/patches/{id}/accept`. |
+| POST | `/sections/{id}/chat` | `{ author, message }` | `ChatResult`. The assistant may call `propose_patch`; the patch is stored as `proposed` and never applied without `/patches/{id}/accept`. Figures in its `newContent` are checked like the drafter's: unsourced ones get one correction round, then `**[TBD: verify source]**` and a note in `summary`; a figure only the chat gives is kept and named in `summary` ("figures only from the chat (author), no document backs them: …"). The same check applies to `answers` patches. |
 
 `/projects/{id}/analyze` drafts only sections with `included = true` (the outline) and reuses the RFP brief when it is
 newer than the RFP files. `/sections/{id}/analyze` returns 400 for a section that is not included.

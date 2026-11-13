@@ -78,13 +78,19 @@ public class KbProject
 public class KbDocument
 {
     public int Id { get; set; }
-    public string Type { get; set; } = "";          // reference | terms | certificate | method | company_profile | rate_card | template
+    public string Type { get; set; } = "";          // reference | terms | certificate | method | company_profile | rate_card | template | winning-section
     public string Title { get; set; } = "";
     public string Content { get; set; } = "";       // plain text / markdown
     public List<string> Tags { get; set; } = [];
     public DateOnly? ValidUntil { get; set; }
     public bool Approved { get; set; } = true;
     public string Owner { get; set; } = "";
+    // winning-section only (DR-05): a section of a proposal we won, a pattern for structure and tone, never a fact source
+    public string? SectionKey { get; set; }         // section type key, e.g. "executive-summary"
+    public string? Language { get; set; }           // en | de | cs | sk | pl
+    public string? WhyWon { get; set; }             // short note why it won
+
+    public const string WinningSection = "winning-section";
 }
 
 /// <summary>One section of the proposal template, configured in the knowledge base.</summary>

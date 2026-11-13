@@ -8,7 +8,7 @@ namespace NoClue.Api.Agents;
 public sealed record DraftResult(string Content, List<SectionItem> Items, List<SectionQuestion> Questions, int Turns, List<string> Downgrades);
 
 /// <summary>Drafter profile: drafts one section and rates its checklist. Terminal tool: submit_section.</summary>
-public sealed class SectionDrafter(AgentLoop loop)
+public sealed class SectionDrafter(AgentLoop loop, EventWriter events)
 {
     public const string SystemPrompt = """
 You are the NoClue drafting agent of a bid team. You draft ONE section of a proposal that answers a customer RFP,
@@ -44,6 +44,10 @@ Ground rules
   Relative timing ("month 3", "4 weeks after kick-off") is fine when the source gives no dates.
 - RFP brief: when the task contains one, use its requirement IDs exactly and give each evaluation criterion the weight
   the client gives it (strongest proof where the weight is highest). Respect its submission rules and constraints.
+- Winning sections: when the task contains examples of sections we won, shape this section like them (order of arguments,
+  headings, proof per claim, closing elements, tone) while keeping every part the playbook requires; add the parts of the
+  example the playbook does not forbid. They are about other clients and are never a source: no fact, figure, name or
+  claim comes from them.
 
 Section playbook: when the task contains a "Section playbook", follow it for the output structure, where to look,
 how to rate each item and which questions to ask. It never overrides the ground rules above.
@@ -160,7 +164,13 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
             },
         };
 
-        var messages = new List<LlmMessage> { new("system", SystemPrompt), new("user", BuildTask(input, sectionMaterials)) };
+        // Winning sections of the same type: a pattern for structure and tone, never a source (DR-05).
+        var examples = WinningSections.Nearest(ctx, s, cfg, language);
+        if (examples.Count > 0)
+            await events.WriteAsync(s.ProjectId, s.Id, "info", $"{s.Title} · writing pattern from winning sections: " +
+                string.Join(", ", examples.Select(e => $"kb_document:{e.Id} \"{e.Title}\" ({WinningSections.Name(e.Language)})")));
+
+        var messages = new List<LlmMessage> { new("system", SystemPrompt), new("user", BuildTask(input, sectionMaterials, examples, language)) };
         var run = await loop.RunAsync(profile, messages, s.ProjectId, s.Id, s.Title, ct);
         if (!run.Finished || result is null) throw new InvalidOperationException($"Drafter did not submit the section within {profile.MaxTurns} turns.");
         return result with { Turns = run.Turns };
@@ -169,27 +179,14 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
     /// <summary>Texts whose figures count as sourced for this section.</summary>
     private static List<string> FactCorpus(DraftInput input, List<string> expertTexts)
     {
-        var ctx = input.Ctx;
-        var texts = new List<string>();
-        texts.AddRange(ctx.RfpFiles.Select(f => f.Text));
-        texts.AddRange(ctx.Materials.Select(f => f.Text));
-        texts.AddRange(ctx.Documents.Select(d => d.Title + "\n" + d.Content));
-        texts.AddRange(ctx.KbProjects.Select(p => $"{p.Name} {p.Customer} {p.Year}\n{p.Summary}\n{p.Outcome}"));
-        texts.AddRange(ctx.Experts.Select(e => $"{e.Name} {e.AllocationPct} % {100 - e.AllocationPct} %\n{e.Bio}"));
+        var texts = FigureSources.Base(input.Ctx);   // never the winning-section examples
         texts.AddRange(expertTexts);
         texts.AddRange(input.Dependencies.Select(d => d.Content));
         if (input.IncludeExpertInput) texts.Add(input.Section.Content);   // what the expert already wrote
         return texts;
     }
 
-    private static List<DateOnly> KnownDates(KnowledgeContext ctx)
-    {
-        var d = new List<DateOnly> { DateOnly.FromDateTime(DateTime.UtcNow) };
-        if (ctx.Project.Deadline is { } dl) d.Add(dl);
-        d.AddRange(ctx.Experts.Select(e => e.AvailableFrom).OfType<DateOnly>());
-        d.AddRange(ctx.Documents.Select(x => x.ValidUntil).OfType<DateOnly>());
-        return d;
-    }
+    private static List<DateOnly> KnownDates(KnowledgeContext ctx) => FigureSources.KnownDates(ctx);
 
     public static List<string> BoostTags(SectionConfig cfg, Playbook? pb)
         => cfg.KnowledgeTags.Concat(pb?.Inputs.Kb ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -294,7 +291,7 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         return "English";
     }
 
-    private static string BuildTask(DraftInput input, List<ProjectFile> sectionMaterials)
+    private static string BuildTask(DraftInput input, List<ProjectFile> sectionMaterials, List<KbDocument> examples, string language)
     {
         var s = input.Section;
         var cfg = input.Config;
@@ -403,6 +400,12 @@ Checklist items, sources, placeholders and questions work as usual; keep [TBD: .
                     sb.AppendLine();
                 }
             }
+        }
+
+        if (examples.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine(WinningSections.Block(examples, language));
         }
 
         if (RfpBrief.FromJson(p.RfpBrief) is { } brief)

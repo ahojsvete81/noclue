@@ -28,7 +28,9 @@ const ROLES = [
   'presales_consultant',
   'delivery_lead',
 ]
-const DOC_TYPES = ['reference', 'terms', 'certificate', 'method', 'company_profile', 'rate_card', 'template']
+const WINNING = 'winning-section'
+const DOC_TYPES = ['reference', 'terms', 'certificate', 'method', 'company_profile', 'rate_card', 'template', WINNING]
+const LANGS = ['en', 'de', 'cs', 'sk', 'pl']
 
 function loadTab(): TabKey {
   try {
@@ -430,6 +432,11 @@ function DocumentsTab() {
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">
                   <Mono className="text-[12px] text-muted">{d.type}</Mono>
+                  {d.type === WINNING && (
+                    <div className="mt-0.5 text-[11.5px] text-faint">
+                      {d.sectionKey || 'no section type'} · {d.language || '?'}
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
@@ -465,7 +472,12 @@ function DocumentForm({ doc, onClose }: { doc: KbDocument | null; onClose: () =>
     validUntil: doc?.validUntil ?? '',
     approved: doc?.approved ?? true,
     content: doc?.content ?? '',
+    sectionKey: doc?.sectionKey ?? '',
+    language: doc?.language ?? 'en',
+    whyWon: doc?.whyWon ?? '',
   })
+  const winning = f.type === WINNING
+  const cfgQ = useQuery({ queryKey: ['sectionConfigs'], queryFn: api.sectionConfigs, enabled: winning })
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }))
   const done = () => {
     qc.invalidateQueries({ queryKey: ['documents'] })
@@ -473,7 +485,18 @@ function DocumentForm({ doc, onClose }: { doc: KbDocument | null; onClose: () =>
   }
   const save = useMutation({
     mutationFn: () => {
-      const body = { title: f.title.trim(), type: f.type, tags: csv(f.tags), owner: f.owner.trim(), validUntil: f.validUntil || null, approved: f.approved, content: f.content }
+      const body = {
+        title: f.title.trim(),
+        type: f.type,
+        tags: csv(f.tags),
+        owner: f.owner.trim(),
+        validUntil: f.validUntil || null,
+        approved: f.approved,
+        content: f.content,
+        sectionKey: winning ? f.sectionKey || null : null,
+        language: winning ? f.language || null : null,
+        whyWon: winning ? f.whyWon.trim() || null : null,
+      }
       return doc ? api.updateDocument({ ...body, id: doc.id }) : api.createDocument({ ...body, id: 0 })
     },
     onSuccess: done,
@@ -515,6 +538,38 @@ function DocumentForm({ doc, onClose }: { doc: KbDocument | null; onClose: () =>
             </label>
           </Field>
         </div>
+        {winning && (
+          <div className="space-y-3 rounded-lg bg-sunken/60 p-3 ring-1 ring-line">
+            <p className="text-[12.5px] text-muted">
+              A section of a proposal we won. The drafter gets the nearest one or two of the same section type as a pattern for structure and tone. It is
+              never searched, cited or used as a source of facts or figures.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Section type">
+                <select className={inputCls} value={f.sectionKey} onChange={(e) => set('sectionKey', e.target.value)} required>
+                  <option value="">Choose…</option>
+                  {[...new Set([...(cfgQ.data ?? []).map((c) => c.key), ...(f.sectionKey ? [f.sectionKey] : [])])].map((k) => (
+                    <option key={k} value={k}>
+                      {cfgQ.data?.find((c) => c.key === k)?.title ?? k}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Language">
+                <select className={inputCls} value={f.language} onChange={(e) => set('language', e.target.value)}>
+                  {[...new Set([...LANGS, f.language])].map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <Field label="Why it won">
+              <input className={inputCls} value={f.whyWon} onChange={(e) => set('whyWon', e.target.value)} placeholder="One sentence: what the evaluators valued" />
+            </Field>
+          </div>
+        )}
         <Field label="Tags" hint="Comma separated; matched against section knowledge tags">
           <input className={inputCls} value={f.tags} onChange={(e) => set('tags', e.target.value)} />
         </Field>

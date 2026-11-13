@@ -11,7 +11,10 @@ public sealed class KnowledgeContext
 {
     public required Project Project { get; init; }
     public required List<Expert> Experts { get; init; }
+    /// <summary>Knowledge-base documents that may be searched and cited (winning-section examples are not among them).</summary>
     public required List<KbDocument> Documents { get; init; }
+    /// <summary>Winning sections (DR-05): a pattern for structure and tone only, never searched, cited or counted as a fact source.</summary>
+    public List<KbDocument> WinningSections { get; init; } = [];
     public required List<KbProject> KbProjects { get; init; }
     public required List<ProjectFile> RfpFiles { get; init; }
     public required List<ProjectFile> Materials { get; init; }   // all materials of the project
@@ -20,11 +23,13 @@ public sealed class KnowledgeContext
     {
         var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
         var files = await db.ProjectFiles.AsNoTracking().Where(f => f.ProjectId == projectId).OrderBy(f => f.Id).ToListAsync(ct);
+        var docs = await db.KbDocuments.AsNoTracking().ToListAsync(ct);
         return new KnowledgeContext
         {
             Project = project,
             Experts = await db.Experts.AsNoTracking().ToListAsync(ct),
-            Documents = await db.KbDocuments.AsNoTracking().ToListAsync(ct),
+            Documents = docs.Where(d => d.Type != KbDocument.WinningSection).ToList(),
+            WinningSections = docs.Where(d => d.Type == KbDocument.WinningSection).ToList(),
             KbProjects = await db.KbProjects.AsNoTracking().ToListAsync(ct),
             RfpFiles = files.Where(f => f.Kind == "rfp").ToList(),
             Materials = files.Where(f => f.Kind == "material").ToList(),

@@ -81,6 +81,8 @@ public sealed class GroundingCheck(KnowledgeContext ctx, IReadOnlyCollection<str
                 src.Ref = $"material:{hit.Id}";
                 return (src, null);
             case "kb_document":
+                if (ParseId(rf) is { } wid && ctx.WinningSections.Any(d => d.Id == wid))
+                    return (null, $"kb_document:{wid} is a winning-section example (a pattern for structure and tone), never a source");
                 if (ParseId(rf) is not { } did || ctx.Documents.All(d => d.Id != did)) return (null, $"kb_document ref '{rf}' does not exist");
                 src.Ref = $"kb_document:{did}";
                 return (src, null);
