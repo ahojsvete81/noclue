@@ -75,7 +75,11 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
     // ---------- one review run ----------
 
     private sealed record Review(string QuestionId, string Verdict, string Note, string? FollowUp);
-    private sealed record ReviewResult(List<Review> Reviews, string? NewContent, List<ItemUpdate> Updates, string Summary, List<(string Key, string Note)> CrossNotes);
+    private sealed record ReviewResult(List<Review> Reviews, string? NewContent, List<ItemUpdate> Updates, string Summary, List<(string Key, string Note)> CrossNotes,
+        PatchFigureResult Figures);
+
+    /// <summary>Figure sources of the section besides the answers (DR-08): KB, RFP, materials, sections it builds on, current content.</summary>
+    private sealed record FigureContext(List<string> Corpus, List<DateOnly> Dates, string Language);
 
     private static readonly Regex NonAnswer = new(
         @"^\W*(i\s+)?(don'?t|do not|dont)\s+know|^\W*(no idea|not sure|unknown|n/?a|tbd|nevím|nevim|netuším|nevíme|zatím nevíme|not decided|no)\W*$|\b(don'?t|do not) know\b|\bnevím\b|\bnetuším\b",
@@ -110,6 +114,13 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         var others = await db.Sections.AsNoTracking().Where(x => x.ProjectId == s.ProjectId && x.Id != s.Id).OrderBy(x => x.Order)
             .Select(x => new { x.ConfigKey, x.Title, x.ReadinessPct }).ToListAsync();
 
+        // Figures in the proposed content need a source, as in the drafter (DR-08). Answers count only when judged "used".
+        var corpus = FigureSources.Base(ctx);
+        corpus.AddRange(await FigureSources.DependencyContentsAsync(db, s, config, playbook, CancellationToken.None));
+        corpus.Add(s.Content);
+        corpus.AddRange(s.Questions.Where(q => q.AgentVerdict == AnswerVerdict.Used && q.Answer is not null).Select(q => q.Answer!));
+        var figures = new FigureContext(corpus, FigureSources.KnownDates(ctx), SectionDrafter.DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text))));
+
         ReviewResult? result = null;
         var profile = new AgentProfile
         {
@@ -120,13 +131,16 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
             TerminalDescription = "Submit the review: a verdict per answer, follow-up questions, the proposed new content and item updates. Ends the run.",
             TerminalSchema = ReviewSchema,
             MaxTurns = 8,
-            OnTerminal = (args, attempt) =>
+            OnTerminal = async (args, attempt) =>
             {
                 var errors = new List<string>();
-                var r = Validate(args, s, pending, ctx, playbook, others.Select(o => o.ConfigKey).ToHashSet(), errors, final: attempt >= 2);
-                if (errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", errors.Select(e => "- " + e)));
+                var r = Validate(args, s, pending, ctx, playbook, others.Select(o => o.ConfigKey).ToHashSet(), figures, errors, final: attempt >= 2);
+                if (r.Figures.Unsourced.Count > 0)
+                    await events.WriteAsync(s.ProjectId, s.Id, "info", $"{s.Title} · figure check: {FactCheck.Describe(r.Figures.Unsourced)} without a source" +
+                        (attempt == 1 ? " — sent back for correction" : " — marked [TBD] in the proposed change"));
+                if (errors.Count > 0 && attempt == 1) return string.Join("\n", errors.Select(e => "- " + e));
                 result = r;
-                return Task.FromResult<string?>(null);
+                return null;
             },
         };
         var messages = new List<LlmMessage>
@@ -231,7 +245,7 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
     }
 
     private static ReviewResult Validate(JsonElement args, Section s, List<SectionQuestion> pending, KnowledgeContext ctx, Playbook? pb,
-        HashSet<string> otherKeys, List<string> errors, bool final)
+        HashSet<string> otherKeys, FigureContext figures, List<string> errors, bool final)
     {
         var byId = new Dictionary<string, JsonElement>();
         if (args.TryGetProperty("reviews", out var arr) && arr.ValueKind == JsonValueKind.Array)
@@ -302,6 +316,11 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         if (reviews.Any(r => r.Verdict == AnswerVerdict.Used) && string.IsNullOrWhiteSpace(newContent) && updates.Count == 0)
             errors.Add("an answer is used but neither newContent nor itemUpdates change anything");
 
+        // Numbers, dates and requirement IDs in the new content: from a source, a used answer or a declared calculation.
+        var fig = PatchFigures.Check(newContent, args, figures.Corpus.Concat(usedTexts).ToList(), [], figures.Dates, figures.Language, final);
+        errors.AddRange(fig.Errors);
+        newContent = fig.Content ?? newContent;
+
         var cross = new List<(string, string)>();
         if (args.TryGetProperty("crossSectionNotes", out var cn) && cn.ValueKind == JsonValueKind.Array)
             foreach (var c in cn.EnumerateArray())
@@ -314,7 +333,8 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
 
         var summary = AgentLoop.Str(args, "summary").Trim();
         if (summary.Length == 0) summary = "Update based on expert answers";
-        return new ReviewResult(reviews, newContent, updates, summary, cross);
+        if (final && fig.Note() is { } figNote) summary += $" ({figNote})";
+        return new ReviewResult(reviews, newContent, updates, summary, cross, fig);
     }
 
     private const string SystemPrompt = """
@@ -343,7 +363,12 @@ crossSectionNotes: when a used answer affects another section (price, dates, tea
 summary: one sentence describing the proposed change.
 
 Never invent anything beyond the answers, the RFP, the knowledge base and the current content. Never state readiness
-percentages. Write the section content in the RFP language; notes and follow-up questions in the language of the answers.
+percentages.
+Figures in newContent: every number, amount, percentage, date and requirement ID must come from a used answer, the RFP,
+the knowledge base, the sections this one builds on or the current content. The engine checks this deterministically.
+A figure you calculated (a total, a price incl. VAT, a monthly fee x 24) goes into derivedFigures with the arithmetic over
+source numbers. A figure from an answer judged insufficient or conflict is not a source: keep **[TBD: ...]** there.
+When the task contains an RFP brief, use its requirement IDs exactly and keep to its submission rules and constraints. Write the section content in the RFP language; notes and follow-up questions in the language of the answers.
 Use search_knowledge / read_rfp only if you need to check an answer. Then call submit_review once.
 """;
 
@@ -365,6 +390,9 @@ Use search_knowledge / read_rfp only if you need to check an answer. Then call s
      "ref":{"type":"string"},"quote":{"type":"string"}},"required":["kind","ref"]}}},
    "required":["key","state","reason"]}},
  "summary":{"type":"string"},
+ "derivedFigures":{"type":"array","description":"Figures in newContent you calculated from source numbers.","items":{"type":"object","properties":{
+   "value":{"type":"string","description":"the figure as it appears in the content, e.g. 1350000"},
+   "expression":{"type":"string","description":"arithmetic over plain source numbers, e.g. 450000 + 520000 + 380000 or 12500 * 24"}},"required":["value","expression"]}},
  "crossSectionNotes":{"type":"array","items":{"type":"object","properties":{
    "sectionKey":{"type":"string"},"note":{"type":"string"}},"required":["sectionKey","note"]}}},
  "required":["reviews","summary"]}
@@ -380,6 +408,7 @@ Use search_knowledge / read_rfp only if you need to check an answer. Then call s
         if (cfg is not null) sb.AppendLine($"What it must contain: {cfg.Content}");
         sb.AppendLine($"RFP language: {SectionDrafter.DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)))}");
         if (pb is not null) sb.AppendLine("\n" + SectionDrafter.PlaybookBlock(pb));
+        if (FigureSources.BriefBlock(p) is { } brief) sb.AppendLine("\n" + brief);
 
         sb.AppendLine("\nChecklist items (key · state · note):");
         foreach (var i in s.Items)

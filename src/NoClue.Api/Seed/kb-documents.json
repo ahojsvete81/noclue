@@ -438,5 +438,69 @@
     "validUntil": null,
     "approved": true,
     "owner": "Group Marketing"
+  },
+  {
+    "id": 101,
+    "type": "winning-section",
+    "title": "Winning executive summary - B2B self-service portal (fictional example)",
+    "content": "**In one sentence:** you get a self-service channel your customers actually use, live before your peak season, built on the systems you already run.\n\n### What you asked for\n- Customers who find answers themselves instead of calling the service desk\n- One source of truth for order and delivery status\n- A go-live date the business can plan around\n\n### Our answer\nA customer portal and an integration layer over your existing ERP, delivered in short releases. Customers see live status, documents and invoices in one place; your service team sees the same data. Nothing is replaced that still works.\n\n### Why us - three proof points\n1. **We have done this before.** A comparable distributor went live with a similar portal in 6 months; service calls fell by 38 % in the first quarter.\n2. **We integrate, we do not rebuild.** Our integration approach reuses your ERP interfaces, so the risk stays in a small, testable layer.\n3. **One accountable team.** The architect who designs the solution leads its delivery and stays through the first peak season.\n\n### What you can hold us to\n| Commitment | How it is measured |\n|---|---|\n| Go-live date | Acceptance of release 1 on the agreed date |\n| Portal adoption | Share of status enquiries answered in the portal |\n| Stable operations | Availability reported monthly against the SLA |\n\n### Next step\nA two-hour joint workshop to confirm scope, priorities and the release plan.",
+    "tags": [
+      "winning-section",
+      "executive-summary"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Bid office",
+    "sectionKey": "executive-summary",
+    "language": "en",
+    "whyWon": "Evaluators singled out the one-sentence promise, the client's goals in their own words and commitments they could measure."
+  },
+  {
+    "id": 102,
+    "type": "winning-section",
+    "title": "Gewonnene Management Summary - B2B-Kundenportal (fiktives Beispiel)",
+    "content": "**Kurz gesagt:** Ihre Kunden erhalten ein Self-Service-Portal, das vor der Hochsaison stabil läuft und auf Ihren bestehenden Systemen aufsetzt.\n\n### Ihre Ziele\n- Weniger Anfragen an den Kundenservice\n- Eine verlässliche Sicht auf Auftrags- und Lieferstatus\n- Ein fester Termin für den Produktivstart\n\n### Unsere Lösung\nEin Kundenportal mit einer Integrationsschicht über Ihr ERP, geliefert in kurzen Releases. Kunden und Kundenservice sehen dieselben Daten; bestehende Systeme bleiben, wo sie funktionieren.\n\n### Warum wir - drei Belege\n1. **Erfahrung:** Ein vergleichbarer Großhändler ging mit einem ähnlichen Portal nach 5 Monaten live.\n2. **Integration statt Neubau:** Wir nutzen vorhandene Schnittstellen und halten das Risiko in einer kleinen, testbaren Schicht.\n3. **Ein verantwortliches Team:** Der Architekt des Konzepts leitet auch die Umsetzung.\n\n### Woran Sie uns messen können\n| Zusage | Messung |\n|---|---|\n| Produktivstart | Abnahme von Release 1 zum vereinbarten Termin |\n| Nutzung des Portals | Anteil der Statusanfragen, die im Portal beantwortet werden |\n\n### Nächster Schritt\nEin gemeinsamer Workshop, um Umfang, Prioritäten und Releaseplan zu bestätigen.",
+    "tags": [
+      "winning-section",
+      "executive-summary"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Bid office",
+    "sectionKey": "executive-summary",
+    "language": "de",
+    "whyWon": "Kurz, in der Sprache des Kunden, mit messbaren Zusagen; beste Bewertung beim Kriterium Verständnis der Anforderungen."
+  },
+  {
+    "id": 103,
+    "type": "winning-section",
+    "title": "Winning solution section - portal and integration layer (fictional example)",
+    "content": "### Solution at a glance\nThree building blocks, each owned by one team and testable on its own: the customer-facing portal, an integration layer, and the operations tooling around both. The ERP stays the system of record.\n\n### Building blocks\n| Building block | What it does for you | Requirements it answers |\n|---|---|---|\n| Customer portal | Status, documents, invoices and requests in one place | the portal requirements, by ID |\n| Integration layer | Connects ERP, carriers and partners through managed APIs | the integration requirements, by ID |\n| Operations tooling | Monitoring, alerting, release pipeline | the non-functional requirements, by ID |\n\n### How it meets your top three priorities\n1. **Priority 1 (in the client's words)** - the design decision that answers it, and the evidence.\n2. **Priority 2** - decision and evidence.\n3. **Priority 3** - decision and evidence.\n\n### What stays as it is\nSystems that already work keep working; the solution reads from them through stable interfaces instead of replacing them.\n\n### Options\nOne or two clearly priced options the client can add later, each with its benefit in one sentence.",
+    "tags": [
+      "winning-section",
+      "solution"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Bid office",
+    "sectionKey": "solution",
+    "language": "en",
+    "whyWon": "Each building block was traced to requirement IDs and the client's top priorities, so evaluators could score it line by line."
+  },
+  {
+    "id": 104,
+    "type": "winning-section",
+    "title": "Winning delivery approach - phased rollout (fictional example)",
+    "content": "### Delivery in phases\n| Phase | Outcome for you | Your involvement |\n|---|---|---|\n| Mobilise | Team, environments and backlog ready | Product owner named, workshop attendance |\n| Build in releases | Working software every few weeks, shown in a review | Review and accept each release |\n| Go-live and hypercare | Stable operation through the first peak | Business sign-off, key users on call |\n\n### The first 30 days\nKick-off, joint scope workshop, integration spike against the riskiest interface, release plan agreed with the client.\n\n### Governance\nA weekly working meeting and a monthly steering meeting; one named delivery lead on each side; decisions and risks in one shared log.\n\n### How we de-risk go-live\n- The riskiest interface is built and tested first\n- A dress rehearsal of the cut-over before the real one\n- A rollback plan agreed before go-live day\n\n### What we need from you\nNamed product owner, timely access to test systems, and key users for acceptance testing.",
+    "tags": [
+      "winning-section",
+      "delivery"
+    ],
+    "validUntil": null,
+    "approved": true,
+    "owner": "Bid office",
+    "sectionKey": "delivery",
+    "language": "en",
+    "whyWon": "The client's own involvement was spelled out per phase and the go-live risks were addressed before they were asked about."
   }
 ]

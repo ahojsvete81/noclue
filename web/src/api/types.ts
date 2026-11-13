@@ -48,13 +48,17 @@ export interface KbProject {
 
 export interface KbDocument {
   id: number
-  type: string // reference | terms | certificate | method | company_profile | rate_card | template
+  type: string // reference | terms | certificate | method | company_profile | rate_card | template | winning-section
   title: string
   content: string
   tags: string[]
   validUntil: DateOnly | null
   approved: boolean
   owner: string
+  /** winning-section only: section type key, language code (en | de | cs | sk | pl), why it won */
+  sectionKey?: string | null
+  language?: string | null
+  whyWon?: string | null
 }
 
 export interface ChecklistItem {

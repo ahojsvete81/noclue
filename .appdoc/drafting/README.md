@@ -1,6 +1,6 @@
 # Drafting — how sections are written and checked
 
-Verified against the code on 2026-11-13 (commit `3052969`).
+Verified against the code on 2026-11-13 (DR-05 / DR-08, branch `dev/dr08` on `3334a0e`).
 
 ## Flow of an analysis (`POST /projects/{id}/analyze`)
 
@@ -23,7 +23,8 @@ Verified against the code on 2026-11-13 (commit `3052969`).
    The task contains: the section's client-facing title, type, RFP reference and instructions (which override the
    playbook's structure), the other parts of the outline, inputs that are not part of this proposal, section config
    and checklist, owner and matched experts, the sections it builds on, uploaded materials, the playbook, RFP
-   passages for the playbook's signals, comparable past projects, the RFP brief, and the RFP text (40 000 chars). Tools: `search_knowledge`, `read_rfp`,
+   passages for the playbook's signals, comparable past projects, up to two **winning sections** of the same type (see
+   below), the RFP brief, and the RFP text (40 000 chars). Tools: `search_knowledge`, `read_rfp`,
    `get_section`, `read_materials`. Terminal tool `submit_section`: items with states and sources, markdown
    content, questions, optional `derivedFigures`.
 4. **Checks on submit** (one correction round, then the result is applied with downgrades):
@@ -34,7 +35,7 @@ Verified against the code on 2026-11-13 (commit `3052969`).
    - [`FactCheck`](../../src/NoClue.Api/Agents/FactCheck.cs) (deterministic): numbers (incl. grouped thousands,
      decimal comma, "1,2 mil."), dates (ISO, `4. 12. 2026`, `4 December 2026`, month names CZ/EN/DE/PL) and
      requirement IDs in the content must occur in the corpus (RFP, materials, KB documents and projects, experts,
-     expert answers, sections it builds on, the expert's current content on re-drafts) or be a declared
+     expert answers, sections it builds on, the expert's current content on re-drafts; never winning sections) or be a declared
      calculation over corpus numbers. Integers below 10 and anything marked `[TBD …]` are skipped. After the
      correction round, unverified figures get `**[TBD: ověřit zdroj]**` / `**[TBD: verify source]**`.
 5. **Apply:** items, content, questions saved; on a re-draft approved and expert-sourced items are kept;
@@ -42,13 +43,36 @@ Verified against the code on 2026-11-13 (commit `3052969`).
    [`Readiness`](../../src/NoClue.Api/Data/Readiness.cs) (weighted share of sourced + approved items, never by the
    model); tasks per section and person.
 
+## Winning sections (examples)
+
+KB documents of type `winning-section` (fields `sectionKey`, `language`, `whyWon`) are sections of proposals we won.
+[`WinningSections.Nearest`](../../src/NoClue.Api/Agents/WinningSections.cs) picks for the drafter at most two approved
+examples of the same section type, only those in the RFP language when there are any (another language as a
+fallback), ranked by keyword overlap with the section title, instructions and brief summary. The prompt frames them as a
+pattern for structure and tone (order of arguments, headings, proof per claim, closing elements) inside what the
+instructions and the playbook require, never a source; the trace gets an `info` event "writing pattern from winning
+sections: kb_document:N …". A re-draft of one section also starts from the section's current content, so an example
+changes the structure mainly on a first draft. They are kept apart in `KnowledgeContext.WinningSections`: not in
+`search_knowledge`, not in the figure corpus (a figure copied from an example is flagged), and a `kb_document` ref to
+one is rejected by `GroundingCheck`. Seed: four fictional, generic examples (executive summary EN and DE, solution,
+delivery approach), added on startup to a database that has no winning sections yet.
+
 ## After the analysis
 
 - **Answer review:** [`AnswerReviewer`](../../src/NoClue.Api/Agents/AnswerReviewer.cs) — debounced per section,
   verdict per answer (used / insufficient / conflict), follow-ups, one proposed patch (origin `answers`); expert
-  quotes must be verbatim; "don't know" never sources an item. Does not yet use the RFP brief or `FactCheck`.
+  quotes must be verbatim; "don't know" never sources an item. Gets the RFP brief.
 - **Workspace assistant:** [`SectionAssistant`](../../src/NoClue.Api/Agents/SectionAssistant.cs) — chat, proposes
-  patches; nothing is applied without `POST /patches/{id}/accept`. Does not yet use the RFP brief or `FactCheck`.
+  patches; nothing is applied without `POST /patches/{id}/accept`. Gets the RFP brief.
+- **Figure check of proposed changes** ([`PatchFigures`](../../src/NoClue.Api/Agents/FigureSources.cs)): the
+  drafter's `FactCheck` on the patch's `newContent`, with `derivedFigures` in both schemas. Sources
+  ([`FigureSources`](../../src/NoClue.Api/Agents/FigureSources.cs)): RFP, materials, KB documents and projects,
+  experts, the sections this one builds on, the current content, plus for the reviewer the answers judged `used` (an
+  insufficient / conflict answer is no source) and for the assistant the section's usable answers. Unsourced figures:
+  one correction round, then `**[TBD: verify source]**` in the patch content and a note in the patch summary. In the
+  assistant, a figure that only the expert's chat messages contain is accepted but the patch summary says so
+  ("figures only from the chat (author), no document backs them: …"). Every catch writes an `info` event
+  "figure check: …".
 - **Re-draft of one section:** `POST /sections/{id}/analyze` uses the stored brief (not rebuilt).
 
 ## LLM

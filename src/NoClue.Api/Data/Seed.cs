@@ -82,6 +82,12 @@ public static class Seed
                 SourceProjectId int NULL,
                 CreatedBy nvarchar(max) NOT NULL,
                 CreatedAt datetime2 NOT NULL);
+        IF COL_LENGTH('dbo.KbDocuments', 'SectionKey') IS NULL
+            ALTER TABLE dbo.KbDocuments ADD SectionKey nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.KbDocuments', 'Language') IS NULL
+            ALTER TABLE dbo.KbDocuments ADD Language nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.KbDocuments', 'WhyWon') IS NULL
+            ALTER TABLE dbo.KbDocuments ADD WhyWon nvarchar(max) NULL;
         """;
 
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)
@@ -100,6 +106,7 @@ public static class Seed
         if (!await db.Experts.AnyAsync()) await LoadAsync<Expert>(db, dir, "experts.json", keepIds: true);
         if (!await db.KbProjects.AnyAsync()) await LoadAsync<KbProject>(db, dir, "kb-projects.json", keepIds: true);
         if (!await db.KbDocuments.AnyAsync()) await LoadAsync<KbDocument>(db, dir, "kb-documents.json", keepIds: true);
+        else await SyncWinningSectionsAsync(db, dir);
         if (!await db.Projects.AnyAsync()) await SeedProjectsAsync(db, dir);
     }
 
@@ -151,6 +158,23 @@ public static class Seed
             e.BuiltIn = true;
             e.Order = i;
         }
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+    }
+
+    /// <summary>
+    /// Winning-section examples (DR-05) came after the knowledge base was first loaded: when the database has none,
+    /// the seed's examples are added (new ids). Once any exists, the team curates them in the app.
+    /// </summary>
+    private static async Task SyncWinningSectionsAsync(NoClueDb db, string dir)
+    {
+        var path = Path.Combine(dir, "kb-documents.json");
+        if (!File.Exists(path) || await db.KbDocuments.AnyAsync(d => d.Type == KbDocument.WinningSection)) return;
+        var seed = (JsonSerializer.Deserialize<List<KbDocument>>(await File.ReadAllTextAsync(path), Options) ?? [])
+            .Where(d => d.Type == KbDocument.WinningSection).ToList();
+        if (seed.Count == 0) return;
+        foreach (var d in seed) d.Id = 0;
+        db.KbDocuments.AddRange(seed);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
     }
