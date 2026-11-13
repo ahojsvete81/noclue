@@ -6,7 +6,7 @@ import { GatesBlockedError, type Gate } from '../../api/workspace'
 import { cx, daysLeft, errorText, humanize } from '../../lib'
 import { usePersona } from '../../persona'
 import { Button, Card, Icon, inputCls, Mono, SectionStatusChip } from '../ui'
-import { Cap, STEPS, type StepState } from './common'
+import { STEPS, type StepState } from './common'
 import type { WorkspaceSource } from './source'
 
 export function WorkspaceHeader({
@@ -14,43 +14,35 @@ export function WorkspaceHeader({
   src,
   projectName,
   deadline,
-  step,
   drafting,
-  ai,
-  aiSoon,
-  aiDelta,
-  expert,
   gates,
   reviewAvailable,
   onChanged,
   onReanalyze,
   reanalyzing,
+  improve,
   children,
 }: {
   d: SectionDetail
   src: WorkspaceSource
   projectName: string | undefined
   deadline: string | null | undefined
-  step: StepState
   drafting: boolean
-  ai: number | null
-  /** W2 is there but the AI judge is not: show the badge as "soon" instead of hiding it */
-  aiSoon?: boolean
-  aiDelta: number | null
-  expert: { value: number | null; scored: number; total: number } | null
   gates: Gate[] | null
   reviewAvailable: boolean
   onChanged: () => Promise<void>
   onReanalyze: () => void
   reanalyzing: boolean
-  /** agent strip, notices */
+  /** the Improve with AI control (W5/W6) */
+  improve?: ReactNode
+  /** status panel, agent strip, notices */
   children?: ReactNode
 }) {
   const s = d.section
   const days = daysLeft(deadline)
   return (
     <Card>
-      <div className="flex flex-wrap items-start gap-x-5 gap-y-4 px-5 pt-4">
+      <div className="flex flex-wrap items-start gap-x-5 gap-y-3 px-4 pt-4 sm:px-5">
         <div className="min-w-0 flex-1 basis-[320px]">
           <div className="flex items-center gap-1 text-xs text-muted">
             <Link to="/" className="hover:text-fg">
@@ -64,7 +56,7 @@ export function WorkspaceHeader({
             <span>Section {s.number}</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[24px] font-semibold tracking-[-0.02em]">{s.title}</h1>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] sm:text-[24px]">{s.title}</h1>
             <SectionStatusChip status={drafting ? 'drafting' : s.status} />
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
@@ -82,64 +74,16 @@ export function WorkspaceHeader({
             <Mono className="text-xs">v{s.version}</Mono>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {ai != null && (
-            <ScoreBadge tone="violet" label="AI score" title="Advisory score from the AI judge (weighted by criterion)">
-              {ai}
-              {aiDelta != null && aiDelta !== 0 && (
-                <span className={cx('ml-1 text-[12.5px] font-semibold', aiDelta > 0 ? 'text-teal-strong' : 'text-red')}>
-                  {aiDelta > 0 ? '▲' : '▼'}
-                  {Math.abs(aiDelta)}
-                </span>
-              )}
-            </ScoreBadge>
-          )}
-          {ai == null && aiSoon && (
-            <ScoreBadge tone="violet" label="AI score" title="The AI judge comes in a later round; the expert score is the verdict">
-              <span className="text-[14px] font-medium opacity-70">soon</span>
-            </ScoreBadge>
-          )}
-          {expert && expert.total > 0 && (
-            <ScoreBadge tone="teal" label="Your score" title="Your own score by criterion — the final verdict is yours">
-              {expert.value ?? (
-                <span className="text-[18px]">
-                  {expert.scored}
-                  <span className="text-faint"> / {expert.total}</span>
-                </span>
-              )}
-            </ScoreBadge>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
           <Button icon="refresh" size="md" variant="ghost" loading={reanalyzing} disabled={drafting} onClick={onReanalyze} title="Draft the section again from the RFP and knowledge base">
             {drafting ? 'Drafting…' : 'Re-analyze'}
           </Button>
-          <Button variant="violet" icon="sparkle" disabled title="Improve with AI comes with the judge round">
-            Improve with AI
-          </Button>
+          {improve}
           <ApproveControl d={d} src={src} gates={gates} reviewAvailable={reviewAvailable} drafting={drafting} onChanged={onChanged} />
         </div>
       </div>
-
-      <Stepper step={step} />
-
-      {gates && gates.length > 0 && (
-        <div className="mx-5 flex flex-wrap items-center gap-2 border-t border-line py-3">
-          <Cap className="mr-1">Gates</Cap>
-          {gates.map((g) => (
-            <GateChip key={g.key} g={g} />
-          ))}
-        </div>
-      )}
       {children}
     </Card>
-  )
-}
-
-function ScoreBadge({ tone, label, title, children }: { tone: 'violet' | 'teal'; label: string; title: string; children: ReactNode }) {
-  return (
-    <div title={title} className={cx('flex min-w-[78px] flex-col items-center rounded-xl px-3.5 py-1.5', tone === 'violet' ? 'bg-violet-soft text-violet' : 'bg-teal-soft text-teal-strong')}>
-      <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em]">{label}</span>
-      <span className="font-mono text-[24px] font-semibold leading-tight tabular-nums">{children}</span>
-    </div>
   )
 }
 
@@ -157,34 +101,33 @@ export function GateChip({ g }: { g: Gate }) {
   )
 }
 
-function Stepper({ step }: { step: StepState }) {
+/** The process steps, small: secondary to the status panel. */
+export function MiniStepper({ step }: { step: StepState }) {
+  const cur = Math.min(step.current, STEPS.length - 1)
   return (
-    <ol className="flex flex-wrap items-center gap-y-2.5 px-5 py-4" aria-label="Section progress">
+    <ol className="flex items-center gap-1" aria-label="Section progress" title={STEPS.map((l, i) => `${i + 1}. ${l}: ${step.hints[i]}`).join('\n')}>
       {STEPS.map((label, i) => {
         const done = i < step.current
         const now = i === step.current
         const bad = now && step.failed
         return (
-          <li key={label} className="flex items-center" title={step.hints[i]} aria-current={now ? 'step' : undefined}>
+          <li key={label} className="flex items-center gap-1" aria-current={now ? 'step' : undefined}>
             <span
               className={cx(
-                'grid size-7 shrink-0 place-items-center rounded-full text-[12.5px] font-bold',
+                'grid size-4 place-items-center rounded-full text-[9.5px] font-bold',
                 done && 'bg-teal text-white dark:text-[#06201c]',
-                now && !bad && 'bg-violet text-white ring-4 ring-violet-soft dark:text-[#120d2b]',
-                bad && 'bg-red text-white ring-4 ring-red-soft',
+                now && !bad && 'bg-violet text-white ring-2 ring-violet-soft dark:text-[#120d2b]',
+                bad && 'bg-red text-white',
                 !done && !now && 'bg-sunken text-muted ring-1 ring-line',
               )}
             >
-              {done ? <Icon name="check" className="size-3.5" strokeWidth={3} /> : bad ? '!' : i + 1}
+              {done ? '✓' : i + 1}
             </span>
-            <span className={cx('ml-2 flex flex-col leading-tight', now ? 'font-semibold text-fg' : done ? 'font-medium text-fg' : 'font-medium text-muted')}>
-              <span className="text-[13.5px]">{label}</span>
-              {now && <span className="hidden text-[11px] font-normal text-muted sm:block">{step.hints[i]}</span>}
-            </span>
-            {i < STEPS.length - 1 && <span className={cx('mx-3 h-0.5 w-6 rounded-full sm:w-12', done ? 'bg-teal' : 'bg-line')} />}
+            {i < STEPS.length - 1 && <span className={cx('h-px w-2.5', done ? 'bg-teal' : 'bg-line')} />}
           </li>
         )
       })}
+      <li className="ml-1 text-[12px] font-semibold text-fg">{step.current >= STEPS.length ? 'Approved' : STEPS[cur]}</li>
     </ol>
   )
 }

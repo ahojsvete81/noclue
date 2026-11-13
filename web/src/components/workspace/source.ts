@@ -1,6 +1,7 @@
 import { api } from '../../api/client'
 import type { FileSummary, SectionDetail } from '../../api/types'
-import { workspaceApi, type ChangesView, type ExpectationsView, type ReviewRequest, type SectionReviewView, type VisitResult } from '../../api/workspace'
+import { getImproveRounds, getSectionScore, improveSection, scoreSection, type ImproveRound, type ImproveStart, type ScoreStatus } from '../../api/score'
+import { workspaceApi, type AnnotationsView, type ChangesView, type ExpectationsView, type ReviewRequest, type SectionReviewView, type VisitResult } from '../../api/workspace'
 
 /** What the workspace page reads and writes. The real one talks to /api; the dev fixture keeps everything in memory. */
 export interface WorkspaceSource {
@@ -16,6 +17,13 @@ export interface WorkspaceSource {
   answer: (id: number, qid: string, answer: string, author: string) => Promise<unknown>
   upload: (id: number, file: File, author: string) => Promise<FileSummary>
   approveLegacy: (id: number, author: string) => Promise<unknown>
+  /** W6: paragraph states, spans, ghosts, summary; null when the route is missing (the text renders plain) */
+  annotations: (id: number) => Promise<AnnotationsView | null>
+  /** W5: AI score; null when not available (fixture) */
+  score: (id: number) => Promise<ScoreStatus | null>
+  rescore: (id: number, author: string) => Promise<unknown>
+  improveRounds: (id: number) => Promise<ImproveRound[]>
+  improve: (id: number, author: string) => Promise<ImproveStart>
 }
 
 export const realSource: WorkspaceSource = {
@@ -30,6 +38,11 @@ export const realSource: WorkspaceSource = {
   answer: api.answerQuestion,
   upload: api.uploadMaterial,
   approveLegacy: api.approveSection,
+  annotations: workspaceApi.annotations,
+  score: getSectionScore,
+  rescore: scoreSection,
+  improveRounds: getImproveRounds,
+  improve: improveSection,
 }
 
 /** Start of time for "everything" (first visit, "all" in the changes view). */

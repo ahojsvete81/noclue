@@ -31,6 +31,23 @@ public static class WorkspaceEndpoints
             return ctx is null ? Results.NotFound() : Results.Ok(ctx.Value.View);
         });
 
+        // W6: the annotated section editor — paragraph states, highlighted spans, ghost blocks, status summary
+        api.MapGet("/sections/{id:int}/annotations", async (NoClueDb db, IWebHostEnvironment env, SectionScorer scorer, int id) =>
+        {
+            var ctx = await LoadAsync(db, env, id);
+            if (ctx is null) return Results.NotFound();
+            var (s, view, _) = ctx.Value;
+            var project = await db.Projects.AsNoTracking().FirstAsync(p => p.Id == s.ProjectId);
+            var outline = await db.Sections.AsNoTracking().Where(x => x.ProjectId == s.ProjectId && x.Included).ToListAsync();
+            var score = await db.SectionAiScores.AsNoTracking().Where(x => x.SectionId == id).OrderByDescending(x => x.Id).FirstOrDefaultAsync();
+            var patches = await db.SectionPatches.AsNoTracking().Where(p => p.SectionId == id && p.Status == "proposed").ToListAsync();
+            var revision = await db.SectionRevisions.AsNoTracking().Where(r => r.SectionId == id).OrderByDescending(r => r.Id).FirstOrDefaultAsync();
+            var round = await db.SectionImproveRounds.AsNoTracking().Where(r => r.SectionId == id && r.Status == ImproveStatus.Running)
+                .OrderByDescending(r => r.Id).FirstOrDefaultAsync();
+            return Results.Ok(Annotations.Build(new Annotations.Input(s, outline, RfpBrief.FromJson(project.RfpBrief), view, score, patches,
+                revision, Activity(s, scorer.BusyWith(id), round))));
+        });
+
         api.MapGet("/sections/{id:int}/review", async (NoClueDb db, int id) =>
         {
             if (!await db.Sections.AnyAsync(s => s.Id == id)) return Results.NotFound();
@@ -120,6 +137,20 @@ public static class WorkspaceEndpoints
         });
 
         return api;
+    }
+
+    /// <summary>What the AI is doing on the section right now (W6 status panel).</summary>
+    private static AiActivity Activity(Section s, string? busyWith, SectionImproveRound? round)
+    {
+        static DateTime? Utc(DateTime? d) => d is { } x ? DateTime.SpecifyKind(x, DateTimeKind.Utc) : null;
+        if (busyWith == "improving" || round is not null)
+            return new AiActivity("improving", s.AgentState == AgentStates.Working && !string.IsNullOrWhiteSpace(s.AgentNote) ? s.AgentNote : "Improve with AI: scoring, fixing what it can, asking you the rest", Utc(round?.CreatedAt));
+        if (busyWith is not null) return new AiActivity("scoring", "The AI judge scores the section against the client's criteria", null);
+        if (s.Status == SectionStatus.Drafting) return new AiActivity("drafting", s.AgentNote ?? "Drafting the section", Utc(s.AgentUpdatedAt));
+        var fresh = s.AgentUpdatedAt is { } at && DateTime.UtcNow - at < TimeSpan.FromMinutes(15);
+        if (fresh && s.AgentState is AgentStates.Working or AgentStates.Queued)
+            return new AiActivity(s.AgentState!, s.AgentNote, Utc(s.AgentUpdatedAt));
+        return new AiActivity("idle", s.AgentNote, Utc(s.AgentUpdatedAt));
     }
 
     /// <summary>The section, its expectations view (gates included) and the stored review.</summary>

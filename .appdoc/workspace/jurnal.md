@@ -138,3 +138,41 @@ it as `system`.
   re-drafted alone (no brief, no plan): 6 playbook expectations, 2 done · 4 decision; tbd 27, decisions 4, no blocking gate failing.
 - **Impact:** new routes only; `POST /sections/{id}/approve` unchanged. W4 can show tiles, gate chips and the score by
   criterion; the judge (DR-06) fills `aiScore` / `aiRationale` / `aiLosingPoints` later.
+
+## 2026-11-13 — W6: the annotated section editor (branch `dev/w6`; WS-02, WS-04, WS-06, WS-07)
+- **Why:** product owner: "It must be clearly visible which section is being edited, what is in it and what is
+  missing; parts of the section colour-highlighted where they have a problem or are missing; an intuitive GUI where the
+  expert tunes the section." After F1 the state was spread over the header (stepper, gate chips), a tile grid and the
+  text; the AI score showed "soon" although W5 had it; problems were not shown where they are in the text.
+- **What:**
+  - Backend [`Data/Annotations.cs`](../../src/NoClue.Api/Data/Annotations.cs) + `GET /sections/{id}/annotations`
+    (deterministic): per paragraph a state (ok · partial · problem · changed), reasons and exact spans (`[TBD]`,
+    unsourced figure + marker, requirement IDs with their row state, the AI judge's finding quotes), ghost blocks for
+    open expectations without a paragraph and for paragraphs a proposal would add, a summary for the status panel
+    (points by origin, gates, counts, last change, what the AI does now). Placeholders / figures are linked to the open
+    question that most likely fills them. Rules in the README ("W6").
+  - UI: status panel (content points by origin, AI score next to the expert's with stale / re-score, what blocks
+    approval, the ONE next step for the acting persona, AI activity, last change, small stepper); the annotated text
+    with state edges, highlights, ghost blocks and a mini-map; ONE action popover (answer the linked question in place,
+    accept / reject a waiting proposal, ask the assistant to fix exactly this, upload, write a decision in); Improve
+    with AI wired (live card, outcomes, the change as paragraph diffs, accept / reject, stop rule as a calm card);
+    tables stay tables in every diff (WS-02); secondary tabs start collapsed (WS-04). The W4 expectation tiles, header
+    score badges, big stepper and gate chips are gone (now in the panel / the text).
+- **Verified:** `dotnet build`, `tsc -b`, `npm run build`. Own instance (DB `NoClue_W6`, API :5126, vite :5136), formal
+  demo RFP (Moravia Logistics + Annex A): project created, RFP + annex uploaded, outline proposed, analysis (14 parts,
+  AI scores stored). Solution part: 14 paragraphs (4 ok, 10 partial), 3 placeholders, 7 of 8 judge findings anchored,
+  1 ghost (missing client item, 9 points, with its question). Requirements response: 35 requirement pills (31 / 59
+  requirement points done), 14 `[TBD: confirm]` chips, 8 / 8 findings anchored, 2 ghosts (decision, to confirm).
+  Headless Chrome as the section owner (Marek Jersák): the page, a popover on a `[TBD]` with the linked question's form,
+  a popover on a requirement pill (SR-01, confirm form), Improve with AI (round 1: 3 fixed, 5 skipped, change #1 shown
+  as paragraph diffs, 14 paragraphs violet; accepted; round 2: 1 fixed; accepted; third request → the stop rule "AI
+  score 60 → 60 over the last two rounds" with 6 open points, shown as the calm card), an unsourced figure added by hand
+  → the paragraph red, the Approval tile "1 block approval", its chip opens the "no source" popover; "Ask AI to fix
+  this" answered in the popover (no patch: the assistant asked for the source); phone width 390.
+- **Changed after looking at the screenshots:** no "new · first draft" chip on every paragraph on a first visit; the
+  agent strip only while an agent works on answers (it repeated the panel's AI line; during an improve round it showed
+  a wrong timer); "AI is improving…" instead of "scoring" during a round; the next step first on phones; long "last
+  change" reasons truncated; the AI-suggestion source line in question forms no longer wraps into a narrow column; the
+  assistant's reply in the popover rendered as markdown.
+- **Impact:** new route only; `PatchCard` has an optional `diff`; the dev fixture has no annotations (plain text).
+  Follow-ups in the roadmap (WS-10).

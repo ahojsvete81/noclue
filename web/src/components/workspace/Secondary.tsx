@@ -417,8 +417,9 @@ export function SecondaryTabs({
   tabs,
   children,
 }: {
-  tab: SecondaryTab
-  onTab: (t: SecondaryTab) => void
+  /** null = collapsed: only the tab bar shows (WS-04) */
+  tab: SecondaryTab | null
+  onTab: (t: SecondaryTab | null) => void
   tabs: { key: SecondaryTab; label: string; icon: string; badge?: number; tone?: 'violet' | 'amber' | 'teal' }[]
   children: React.ReactNode
 }) {
@@ -430,7 +431,7 @@ export function SecondaryTabs({
             key={t.key}
             role="tab"
             aria-selected={tab === t.key}
-            onClick={() => onTab(t.key)}
+            onClick={() => onTab(tab === t.key ? null : t.key)}
             className={cx(
               'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-medium transition',
               tab === t.key ? 'border-line bg-surface text-fg shadow-card' : 'border-transparent text-muted hover:bg-surface/60 hover:text-fg',
@@ -438,6 +439,7 @@ export function SecondaryTabs({
           >
             <Icon name={t.icon} className="size-3.5" />
             {t.label}
+            {tab === t.key && <Icon name="chevron" className="size-3 -rotate-90 text-faint" />}
             {!!t.badge && (
               <span
                 className={cx(
@@ -451,7 +453,7 @@ export function SecondaryTabs({
           </button>
         ))}
       </div>
-      {children}
+      {tab && children}
     </div>
   )
 }
