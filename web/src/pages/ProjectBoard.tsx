@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { ProjectDetail, Section } from '../api/types'
 import { FileDrop, FileList } from '../components/FileDrop'
+import { OutlinePanel } from '../components/OutlinePanel'
 import { TracePanel, useAgentEvents } from '../components/TracePanel'
 import {
   Avatar,
@@ -91,7 +92,8 @@ export default function ProjectBoard() {
   })
 
   const d = q.data
-  const sections = useMemo(() => [...(d?.sections ?? [])].sort((a, b) => a.order - b.order), [d?.sections])
+  // Only the parts of this proposal's outline; excluded sections keep their work but are not shown here.
+  const sections = useMemo(() => [...(d?.sections ?? [])].filter((s) => s.included !== false).sort((a, b) => a.order - b.order), [d?.sections])
   const overall = useMemo(() => meanBreakdown(sections.map((s) => breakdown(s.items))), [sections])
   const overallPct = sections.length ? Math.round(sections.reduce((a, s) => a + s.readinessPct, 0) / sections.length) : 0
 
@@ -177,6 +179,7 @@ export default function ProjectBoard() {
                 loading={analyze.isPending || analyzing}
                 onClick={() => {
                   if (p.analyzedAt && !confirm('Re-running the analysis resets all sections and tasks. Continue?')) return
+                  if (!p.analyzedAt && p.outlineStatus === 'proposed' && !confirm('The outline is not confirmed yet. Draft the proposed outline anyway?')) return
                   analyze.mutate()
                 }}
                 title={rfps.length === 0 ? 'Upload the RFP first' : undefined}
@@ -251,6 +254,18 @@ export default function ProjectBoard() {
 
         <TracePanel events={trace.events} fresh={trace.fresh} live={live} error={trace.error} sections={sections} className="h-[400px]" />
       </div>
+
+      {/* ---------- Outline: which parts this proposal has ---------- */}
+      <OutlinePanel
+        projectId={id}
+        hasRfp={rfps.length > 0}
+        analyzed={!!p.analyzedAt}
+        author={persona.name}
+        onChanged={() => {
+          qc.invalidateQueries({ queryKey: ['project', id] })
+          trace.refresh()
+        }}
+      />
 
       {/* ---------- Sections ---------- */}
       <SectionTable sections={sections} live={live} />

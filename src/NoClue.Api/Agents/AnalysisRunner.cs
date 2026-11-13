@@ -76,7 +76,7 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<NoClueDb>();
         var project = await db.Projects.FirstAsync(p => p.Id == projectId, ct);
-        var sections = await db.Sections.AsNoTracking().Where(s => s.ProjectId == projectId).ToListAsync(ct);
+        var sections = await db.Sections.AsNoTracking().Where(s => s.ProjectId == projectId && s.Included).ToListAsync(ct);
         var taskCount = await db.Tasks.CountAsync(t => t.ProjectId == projectId, ct);
         if (results.Length > 0 && results.All(ok => !ok))
         {
@@ -95,13 +95,24 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             $"Analysis {(project.Status == ProjectStatus.Failed ? "failed" : "finished")} · average readiness {avg} % · {taskCount} tasks · {(DateTime.UtcNow - started).TotalSeconds:0} s");
     }
 
-    /// <summary>Reads the whole RFP once into a structured brief that every section drafter gets. Failure is not fatal.</summary>
-    private async Task BuildBriefAsync(int projectId, CancellationToken ct)
+    /// <summary>
+    /// Reads the whole RFP once into a structured brief that every section drafter gets. Skipped when the stored brief
+    /// is newer than the newest RFP file. Failure is not fatal.
+    /// </summary>
+    public async Task BuildBriefAsync(int projectId, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<NoClueDb>();
         var project = await db.Projects.FirstAsync(p => p.Id == projectId, ct);
+        var newestRfp = await db.ProjectFiles.Where(f => f.ProjectId == projectId && f.Kind == "rfp").MaxAsync(f => (DateTime?)f.CreatedAt, ct);
+        var rfpCount = await db.ProjectFiles.CountAsync(f => f.ProjectId == projectId && f.Kind == "rfp", ct);
+        if (project.RfpBrief is not null && project.RfpBriefAt is { } at && newestRfp is { } nr && at > nr && BriefFileCount(project) == rfpCount)
+        {
+            await events.WriteAsync(projectId, null, "info", "RFP brief is up to date; reused");
+            return;
+        }
         project.RfpBrief = null;
+        project.RfpBriefAt = null;
         await db.SaveChangesAsync(ct);
         try
         {
@@ -114,7 +125,9 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
                 await events.WriteAsync(projectId, null, "error", "RFP brief was not produced; sections are drafted from the RFP text only");
                 return;
             }
+            brief.FileCount = ctx.RfpFiles.Count;
             project.RfpBrief = brief.ToJson();
+            project.RfpBriefAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             var must = brief.Requirements.Count(r => r.Priority == "MUST");
             await events.WriteAsync(projectId, null, "result",
@@ -128,6 +141,8 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         }
     }
 
+    private static int BriefFileCount(Project p) => RfpBrief.FromJson(p.RfpBrief)?.FileCount ?? -1;
+
     /// <summary>Sets the project analyzing, resets sections and tasks, assigns owners. Returns the drafting plan.</summary>
     private async Task<List<(int Id, string Key, List<string> DependsOn)>> PrepareAsync(int projectId, CancellationToken ct)
     {
@@ -140,14 +155,11 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         await events.WriteAsync(projectId, null, "info", $"Analysis started · model {options.Model}");
 
         var configs = await db.SectionConfigs.AsNoTracking().OrderBy(c => c.Order).ToListAsync(ct);
-        var sections = await db.Sections.Where(s => s.ProjectId == projectId).ToListAsync(ct);
-        // Sections normally exist (created with the project); create any that are missing.
-        foreach (var c in configs.Where(c => sections.All(s => s.ConfigKey != c.Key)))
-        {
-            var s = new Section { ProjectId = projectId, ConfigKey = c.Key, Number = c.Number, Order = c.Order, Title = c.Title, FillMode = c.FillMode };
-            db.Sections.Add(s);
-            sections.Add(s);
-        }
+        // Types added to the library later get a section that is not included; the outline decides.
+        var all = await Outline.EnsureTypesAsync(db, projectId, ct);
+        Outline.Renumber(all);
+        // Only the sections of the outline are reset and drafted; excluded ones keep their work.
+        var sections = all.Where(s => s.Included).ToList();
 
         var kctx = await KnowledgeContext.LoadAsync(db, projectId, ct);
         var experts = kctx.Experts;
@@ -184,9 +196,12 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             await events.WriteAsync(projectId, s.Id, "info", owner is null ? $"{s.Title} → {s.OwnerReason}" : $"{s.Title} → {owner.Name} ({s.OwnerReason})");
         }
 
+        // Unit keys are the type keys; custom sections (several per project, never a dependency) get their own key.
         return sections.Where(s => configs.Any(c => c.Key == s.ConfigKey)).OrderBy(s => s.Order)
-            .Select(s => (s.Id, s.ConfigKey, ReadsFrom(configs.First(c => c.Key == s.ConfigKey), Playbooks.Get(env.ContentRootPath, s.ConfigKey)))).ToList();
+            .Select(s => (s.Id, UnitKey(s), ReadsFrom(configs.First(c => c.Key == s.ConfigKey), Playbooks.Get(env.ContentRootPath, s.ConfigKey)))).ToList();
     }
+
+    private static string UnitKey(Section s) => s.ConfigKey == Outline.CustomKey ? $"{Outline.CustomKey}#{s.Id}" : s.ConfigKey;
 
     /// <summary>Owner rule of the playbook, or the config's owner role / required skills when there is none.</summary>
     public static RoutingRule OwnerRule(SectionConfig c, Playbook? pb)
@@ -224,7 +239,9 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         {
             var config = await db.SectionConfigs.AsNoTracking().FirstAsync(c => c.Key == section.ConfigKey, ct);
             var ctx = await KnowledgeContext.LoadAsync(db, projectId, ct);
-            var allSections = await db.Sections.AsNoTracking().Where(s => s.ProjectId == projectId).OrderBy(s => s.Order).ToListAsync(ct);
+            // Only the sections of the outline count: owners, dependencies and the outline context for the drafter.
+            var allSections = await db.Sections.AsNoTracking().Where(s => s.ProjectId == projectId && s.Included).OrderBy(s => s.Order).ToListAsync(ct);
+            var typeTitles = await db.SectionConfigs.AsNoTracking().ToDictionaryAsync(c => c.Key, c => c.Title, ct);
 
             var playbook = Playbooks.Get(env.ContentRootPath, config.Key);
             var routing = RoutingContext.From(ctx);
@@ -259,6 +276,11 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
                 Dependencies = ReadsFrom(config, playbook)
                     .Select(k => allSections.FirstOrDefault(s => s.ConfigKey == k)).OfType<Section>()
                     .Select(s => (s.ConfigKey, s.Title, s.Content)).ToList(),
+                MissingDependencies = ReadsFrom(config, playbook)
+                    .Where(k => allSections.All(s => s.ConfigKey != k))
+                    .Select(k => typeTitles.GetValueOrDefault(k, k)).ToList(),
+                OutlineParts = allSections.Where(s => s.Id != section.Id)
+                    .Select(s => (s.Number, s.Title, typeTitles.GetValueOrDefault(s.ConfigKey, s.ConfigKey), s.Instructions)).ToList(),
                 IncludeExpertInput = includeExpertInput,
                 Playbook = playbook,
             };

@@ -91,6 +91,8 @@ export interface Project {
   error: string | null
   createdAt: DateTime
   analyzedAt: DateTime | null
+  /** none | planning | proposed | confirmed — see api/outline.ts */
+  outlineStatus?: string
 }
 
 export interface SourceRef {
@@ -153,6 +155,12 @@ export interface Section {
   agentState?: AgentState
   agentNote?: string | null
   agentUpdatedAt?: DateTime | null
+  /** Part of this proposal's outline (excluded sections keep their work but are hidden from the board). */
+  included?: boolean
+  instructions?: string | null
+  origin?: string
+  rfpRef?: string | null
+  outlineReason?: string | null
 }
 
 export interface ItemUpdate {

@@ -77,6 +77,20 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | POST | `/sections/{id}/review-answers` | – | 202 `{ started: true }`. Reviews the section's pending answers now (no debounce). Manual fallback. |
 | POST | `/sections/{id}/chat` | `{ author, message }` | `ChatResult`. The assistant may call `propose_patch`; the patch is stored as `proposed` and never applied without `/patches/{id}/accept`. |
 
+`/projects/{id}/analyze` drafts only sections with `included = true` (the outline) and reuses the RFP brief when it is
+newer than the RFP files. `/sections/{id}/analyze` returns 400 for a section that is not included.
+
+### Outline (agents track)
+
+Which parts a proposal has. Every standard section type has one `Section` per project (`included` true/false); type
+`custom` may occur several times. Excluded sections keep their work. Details: [`.appdoc/outline/`](../.appdoc/outline/README.md).
+
+| Method | Route | Body | Returns / effect |
+|---|---|---|---|
+| GET | `/projects/{id}/outline` | – | `OutlineView { projectId, status, running, instructions, plan, sections[], types[] }`. `status`: `none` (default outline) · `planning` · `proposed` · `confirmed`. `plan.requestedParts[]`: what the RFP asks to be submitted, with the covering `sectionId` or a `note`. Adds a not-included section for every library type the project lacks. |
+| POST | `/projects/{id}/outline/propose` | `{ instructions?, author? }` | 202 `{ started }`. Background: RFP brief (reused when fresh) → outline planner → sections included/excluded, ordered, client-facing `title`, `rfpRef`, `outlineReason`, `instructions`; `status = proposed`. Sections edited by a person (`origin = user`) keep their title and instructions. 409 while the analysis runs. |
+| PUT | `/projects/{id}/outline` | `{ sections: [{ id?, configKey, title, included, instructions }], confirm?, instructions?, author? }` | `OutlineView`. The list is the new order; a row without `id` creates a section (`custom` needs `instructions`); standard sections missing from the list are excluded, empty custom ones deleted. Open tasks of excluded sections are closed. `confirm: true` → `status = confirmed`. 400 with `message` on invalid input, 409 while an agent works. |
+
 ### Answer review (agents track)
 
 After an answer the section shows `agentState`: `queued` ("Waiting a few seconds for more answers…") → `working`

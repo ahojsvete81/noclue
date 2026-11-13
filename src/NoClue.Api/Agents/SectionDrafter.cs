@@ -89,6 +89,10 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         public List<(string Key, string Title, string Content)> Dependencies { get; init; } = [];
         public bool IncludeExpertInput { get; init; }
         public Playbook? Playbook { get; init; }
+        /// <summary>Titles of sections this one normally builds on that are not part of this proposal's outline.</summary>
+        public List<string> MissingDependencies { get; init; } = [];
+        /// <summary>The other parts of this proposal's outline: number, client-facing title, type, instructions.</summary>
+        public List<(string Number, string Title, string Type, string? Instructions)> OutlineParts { get; init; } = [];
     }
 
     public async Task<DraftResult> DraftAsync(DraftInput input, CancellationToken ct)
@@ -299,8 +303,21 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         sb.AppendLine($"Project: {p.Name} for customer {p.Customer}" + (p.Deadline is { } d ? $", submission deadline {d:yyyy-MM-dd}." : "."));
         sb.AppendLine($"Today: {DateTime.UtcNow:yyyy-MM-dd}");
         sb.AppendLine();
-        sb.AppendLine($"Section {cfg.Number} \"{cfg.Title}\" (key {cfg.Key}, fill mode {cfg.FillMode}).");
-        sb.AppendLine($"What it must contain: {cfg.Content}");
+        sb.AppendLine($"Section {s.Number} \"{s.Title}\" (type \"{cfg.Title}\", key {cfg.Key}, fill mode {cfg.FillMode}).");
+        sb.AppendLine($"What this type of section contains: {cfg.Content}");
+        if (!string.IsNullOrWhiteSpace(s.RfpRef)) sb.AppendLine($"It answers this point of the RFP: {s.RfpRef}");
+        if (!string.IsNullOrWhiteSpace(s.OutlineReason)) sb.AppendLine($"Why the proposal has this part: {s.OutlineReason}");
+        if (!string.IsNullOrWhiteSpace(s.Instructions))
+            sb.AppendLine($"INSTRUCTIONS for this part (from the bid manager / outline; follow them, they override the playbook's structure and length): {s.Instructions}");
+        if (input.OutlineParts.Count > 0)
+        {
+            sb.AppendLine("Outline of this proposal (other parts; do not cover what another part covers, refer to it instead):");
+            foreach (var (num, title, type, instr) in input.OutlineParts)
+                sb.AppendLine($"- {num} {title} [{type}]{(string.IsNullOrWhiteSpace(instr) ? "" : " — " + EventWriter.Trim(instr, 160))}");
+        }
+        if (input.MissingDependencies.Count > 0)
+            sb.AppendLine($"Not part of this proposal (normally an input of this section): {string.Join(", ", input.MissingDependencies)}. " +
+                          "Take what you need from the sources directly, or leave it as [TBD]; never refer the reader to a part that does not exist.");
         if (!string.IsNullOrWhiteSpace(cfg.SourceInProcess)) sb.AppendLine($"Usual source in our process: {cfg.SourceInProcess}");
         if (cfg.KnowledgeTags.Count > 0) sb.AppendLine($"Relevant knowledge-base tags: {string.Join(", ", cfg.KnowledgeTags)}");
         sb.AppendLine(cfg.FillMode switch

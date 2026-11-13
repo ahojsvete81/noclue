@@ -34,6 +34,28 @@ public static class Seed
             ALTER TABLE dbo.SectionPatches ADD QuestionIds nvarchar(max) NOT NULL CONSTRAINT DF_SectionPatches_QuestionIds DEFAULT N'[]';
         IF COL_LENGTH('dbo.Projects', 'RfpBrief') IS NULL
             ALTER TABLE dbo.Projects ADD RfpBrief nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Projects', 'RfpBriefAt') IS NULL
+            ALTER TABLE dbo.Projects ADD RfpBriefAt datetime2 NULL;
+        IF COL_LENGTH('dbo.Projects', 'OutlineStatus') IS NULL
+            ALTER TABLE dbo.Projects ADD OutlineStatus nvarchar(max) NOT NULL CONSTRAINT DF_Projects_OutlineStatus DEFAULT N'none';
+        IF COL_LENGTH('dbo.Projects', 'OutlineInstructions') IS NULL
+            ALTER TABLE dbo.Projects ADD OutlineInstructions nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Projects', 'OutlinePlan') IS NULL
+            ALTER TABLE dbo.Projects ADD OutlinePlan nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Sections', 'Included') IS NULL
+            ALTER TABLE dbo.Sections ADD Included bit NOT NULL CONSTRAINT DF_Sections_Included DEFAULT 1;
+        IF COL_LENGTH('dbo.Sections', 'Instructions') IS NULL
+            ALTER TABLE dbo.Sections ADD Instructions nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Sections', 'Origin') IS NULL
+            ALTER TABLE dbo.Sections ADD Origin nvarchar(max) NOT NULL CONSTRAINT DF_Sections_Origin DEFAULT N'default';
+        IF COL_LENGTH('dbo.Sections', 'RfpRef') IS NULL
+            ALTER TABLE dbo.Sections ADD RfpRef nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Sections', 'OutlineReason') IS NULL
+            ALTER TABLE dbo.Sections ADD OutlineReason nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.SectionConfigs', 'DefaultIncluded') IS NULL
+            ALTER TABLE dbo.SectionConfigs ADD DefaultIncluded bit NOT NULL CONSTRAINT DF_SectionConfigs_DefaultIncluded DEFAULT 1;
+        IF COL_LENGTH('dbo.SectionConfigs', 'Summary') IS NULL
+            ALTER TABLE dbo.SectionConfigs ADD Summary nvarchar(max) NOT NULL CONSTRAINT DF_SectionConfigs_Summary DEFAULT N'';
         """;
 
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)
@@ -47,10 +69,32 @@ public static class Seed
         // Each table is seeded on its own when empty, so seed files added later still load on next start.
         var dir = Path.Combine(contentRoot, "Seed");
         if (!await db.SectionConfigs.AnyAsync()) await LoadAsync<SectionConfig>(db, dir, "sections.json", keepIds: true);
+        else await SyncSectionTypesAsync(db, dir);
         if (!await db.Experts.AnyAsync()) await LoadAsync<Expert>(db, dir, "experts.json", keepIds: true);
         if (!await db.KbProjects.AnyAsync()) await LoadAsync<KbProject>(db, dir, "kb-projects.json", keepIds: true);
         if (!await db.KbDocuments.AnyAsync()) await LoadAsync<KbDocument>(db, dir, "kb-documents.json", keepIds: true);
         if (!await db.Projects.AnyAsync()) await SeedProjectsAsync(db, dir);
+    }
+
+    /// <summary>
+    /// Section types added to sections.json after the database was created are inserted; for existing types only the
+    /// outline fields (order, default flag, summary) follow the seed. Content edited in the app is kept.
+    /// </summary>
+    private static async Task SyncSectionTypesAsync(NoClueDb db, string dir)
+    {
+        var path = Path.Combine(dir, "sections.json");
+        if (!File.Exists(path)) return;
+        var seed = JsonSerializer.Deserialize<List<SectionConfig>>(await File.ReadAllTextAsync(path), Options) ?? [];
+        var existing = await db.SectionConfigs.ToListAsync();
+        foreach (var c in seed)
+        {
+            var e = existing.FirstOrDefault(x => x.Key == c.Key);
+            if (e is null) { db.SectionConfigs.Add(c); continue; }
+            e.Order = c.Order;
+            e.DefaultIncluded = c.DefaultIncluded;
+            if (string.IsNullOrWhiteSpace(e.Summary)) e.Summary = c.Summary;
+        }
+        await db.SaveChangesAsync();
     }
 
     private record SeedProject(string? Name, string? Customer, DateOnly? Deadline, string? OwnerName, string? UploadedBy);

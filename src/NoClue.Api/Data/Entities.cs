@@ -103,6 +103,10 @@ public class SectionConfig
     public List<string> KnowledgeTags { get; set; } = [];  // which KB documents/projects are relevant
     public List<ChecklistItem> Checklist { get; set; } = [];
     public List<string> DependsOn { get; set; } = [];      // section keys drafted before this one
+    /// <summary>Part of the generic default outline (used when nothing better is known about the RFP).</summary>
+    public bool DefaultIncluded { get; set; } = true;
+    /// <summary>One sentence for the outline UI: what this type of section is for.</summary>
+    public string Summary { get; set; } = "";
 }
 
 public class ChecklistItem
@@ -127,6 +131,28 @@ public class Project
     public DateTime? AnalyzedAt { get; set; }
     /// <summary>Structured reading of the RFP (JSON of <c>Agents.RfpBrief</c>), built once per analysis and shared by all sections.</summary>
     public string? RfpBrief { get; set; }
+    public DateTime? RfpBriefAt { get; set; }
+    /// <summary>none | planning | proposed | confirmed (see <see cref="Data.OutlineStatus"/>).</summary>
+    public string OutlineStatus { get; set; } = Data.OutlineStatus.None;
+    /// <summary>Free-text instructions of the bid manager for the outline ("indicative offer, max 10 pages").</summary>
+    public string? OutlineInstructions { get; set; }
+    /// <summary>JSON of <c>Agents.OutlinePlan</c>: what the RFP asks to be submitted and which section covers it.</summary>
+    public string? OutlinePlan { get; set; }
+}
+
+public static class OutlineStatus
+{
+    public const string None = "none";             // never configured: the default outline applies
+    public const string Planning = "planning";     // the outline agent is working
+    public const string Proposed = "proposed";     // proposed from the RFP, waiting for the bid manager
+    public const string Confirmed = "confirmed";   // confirmed; only included sections are drafted
+}
+
+public static class SectionOrigin
+{
+    public const string Default = "default";   // generic default outline
+    public const string Rfp = "rfp";           // proposed by the outline agent from the RFP
+    public const string User = "user";         // added or changed by a person
 }
 
 public class ProjectFile
@@ -148,10 +174,19 @@ public class Section
 {
     public int Id { get; set; }
     public int ProjectId { get; set; }
-    public string ConfigKey { get; set; } = "";
+    public string ConfigKey { get; set; } = "";   // section type (SectionConfig.Key); "custom" may occur several times
     public string Number { get; set; } = "";
     public int Order { get; set; }
-    public string Title { get; set; } = "";
+    public string Title { get; set; } = "";       // the client-facing title of this part of the proposal
+    /// <summary>Part of this proposal's outline. Excluded sections keep their work but are not drafted or exported.</summary>
+    public bool Included { get; set; } = true;
+    /// <summary>What the bid manager / outline agent wants in this part (scope, length, format, focus).</summary>
+    public string? Instructions { get; set; }
+    public string Origin { get; set; } = SectionOrigin.Default;
+    /// <summary>The RFP point this part answers, e.g. "Anlage I, workshop agenda item 4" or "9. Submission instructions".</summary>
+    public string? RfpRef { get; set; }
+    /// <summary>Why the outline contains this part (shown in the outline step).</summary>
+    public string? OutlineReason { get; set; }
     public string FillMode { get; set; } = Data.FillMode.Generated;
     public int? OwnerExpertId { get; set; }
     public string? OwnerReason { get; set; }

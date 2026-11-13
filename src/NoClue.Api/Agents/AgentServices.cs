@@ -16,6 +16,8 @@ public static class AgentServices
         services.AddScoped<AgentLoop>();
         services.AddScoped<SectionDrafter>();
         services.AddScoped<RfpBriefer>();
+        services.AddScoped<OutlinePlanner>();
+        services.AddSingleton<OutlineService>();
         services.AddScoped<SectionAssistant>();
         return services;
     }

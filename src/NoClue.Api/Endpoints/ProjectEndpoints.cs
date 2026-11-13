@@ -81,7 +81,7 @@ public static class ProjectEndpoints
         {
             var project = await db.Projects.FindAsync(id);
             if (project is null) return Results.NotFound();
-            var sections = await db.Sections.Where(s => s.ProjectId == id).OrderBy(s => s.Order).ThenBy(s => s.Id).ToListAsync();
+            var sections = await db.Sections.Where(s => s.ProjectId == id && s.Included).OrderBy(s => s.Order).ThenBy(s => s.Id).ToListAsync();
             var bytes = DocxExport.Build(project, sections);
             var name = string.Concat((project.Name.Length > 0 ? project.Name : "proposal")
                 .Select(ch => Path.GetInvalidFileNameChars().Contains(ch) || ch == '"' ? '_' : ch));
@@ -104,27 +104,14 @@ public static class ProjectEndpoints
         db.Projects.Add(project);
         await db.SaveChangesAsync();
 
+        // Every standard type gets a section; the default outline includes the types marked defaultIncluded.
+        // The outline step (propose from the RFP, then confirm) changes which ones are included.
         var configs = await db.SectionConfigs.OrderBy(c => c.Order).ToListAsync();
-        foreach (var c in configs)
-        {
-            db.Sections.Add(new Section
-            {
-                ProjectId = project.Id,
-                ConfigKey = c.Key,
-                Number = c.Number,
-                Order = c.Order,
-                Title = c.Title,
-                FillMode = c.FillMode,
-                Status = SectionStatus.Pending,
-                Version = 1,
-                ReadinessPct = 0,
-                Items = c.Checklist.Select(i => new SectionItem
-                {
-                    Key = i.Key, Text = i.Text, Weight = i.Weight, State = ItemState.Missing,
-                }).ToList(),
-            });
-        }
-        db.Log(project.Id, null, $"{Core.Who(req.OwnerName)} created project '{project.Name}' with {configs.Count} sections");
+        var sections = configs.Where(c => c.Key != Outline.CustomKey)
+            .Select(c => Outline.NewSection(c, project.Id, c.DefaultIncluded, SectionOrigin.Default)).ToList();
+        Outline.Renumber(sections);
+        db.Sections.AddRange(sections);
+        db.Log(project.Id, null, $"{Core.Who(req.OwnerName)} created project '{project.Name}' with the default outline ({sections.Count(s => s.Included)} sections)");
         await db.SaveChangesAsync();
         return project;
     }

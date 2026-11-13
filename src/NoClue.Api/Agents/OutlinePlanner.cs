@@ -1,0 +1,199 @@
+using System.Text;
+using System.Text.Json;
+using NoClue.Api.Data;
+
+namespace NoClue.Api.Agents;
+
+/// <summary>The outline proposal: sections in order, and what the RFP asks to be submitted with the section that covers it.</summary>
+public sealed class OutlinePlan
+{
+    public List<PlannedSection> Sections { get; set; } = [];
+    public List<RequestedPart> RequestedParts { get; set; } = [];
+    public string Notes { get; set; } = "";
+    public string? Instructions { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    public string ToJson() => JsonSerializer.Serialize(this, Json);
+    public static OutlinePlan? FromJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<OutlinePlan>(json, Json); }
+        catch (JsonException) { return null; }
+    }
+}
+
+public sealed class PlannedSection
+{
+    public string Type { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Reason { get; set; } = "";
+    public string? RfpRef { get; set; }
+    public string? Instructions { get; set; }
+    public List<string> CoversCriteria { get; set; } = [];
+    public int? SectionId { get; set; }   // set when applied
+}
+
+public sealed class RequestedPart
+{
+    public string Part { get; set; } = "";
+    public string? RfpRef { get; set; }
+    public int SectionIndex { get; set; } = -1;   // index into Sections, -1 = not covered
+    public string? Note { get; set; }
+    public int? SectionId { get; set; }           // set when applied
+}
+
+/// <summary>Outline profile: proposes the structure of this proposal from the RFP. Terminal tool: submit_outline.</summary>
+public sealed class OutlinePlanner(AgentLoop loop)
+{
+    private const string SystemPrompt = """
+You are the NoClue bid strategist. You decide the structure (outline) of ONE proposal that answers a customer RFP, so that
+it mirrors exactly what this client asks to receive and how they evaluate it. Different clients need different proposals.
+
+Rules
+- Start from what the RFP prescribes: required documents, chapters, forms, presentation or workshop agenda, page or time
+  limits, the order the client wants. If the RFP prescribes a structure, follow its order and use the client's own titles
+  (in the language of the RFP). Otherwise use a clear structure that serves the evaluation criteria.
+- Build each part from a section type of the library (given below). Use each standard type at most once. Use type
+  "custom" (several allowed) for a part no type covers; then "instructions" must say what it contains.
+- Leave out types the client does not need (e.g. no legal remarks when the RFP has no contract terms; no demo when no demo
+  is asked for). Do not add parts the client did not ask for unless they are needed to win (e.g. an executive summary).
+- title: the client-facing title. reason: one sentence why this part is in the proposal, citing the RFP. rfpRef: the RFP
+  point it answers (section number, page, annex or agenda item). instructions: scope, length, format and focus for the
+  writer when the RFP or the bid manager's instructions say something specific (e.g. "max. 2 pages", "as slides for the
+  30-minute agenda item", "pilot scope only"); omit when there is nothing specific.
+- coversCriteria: the IDs of the evaluation criteria (C1, C2, ...) this part earns points for. Every criterion must be
+  covered by at least one part.
+- requestedParts: EVERY item the RFP asks to be submitted, presented or answered (documents, data, forms, agenda points,
+  annexes), each with the index (0-based) of the part that covers it, or -1 and a note when we deliberately do not cover it.
+- The bid manager's instructions (if given) win over everything except the client's mandatory requirements; when they
+  conflict with a mandatory requirement, follow the requirement and say so in notes.
+- notes: two or three sentences for the bid manager: the shape of this proposal and anything to decide.
+Then call submit_outline once.
+""";
+
+    private const string Schema = """
+{"type":"object","properties":{
+ "sections":{"type":"array","items":{"type":"object","properties":{
+   "type":{"type":"string","description":"section type key from the library"},
+   "title":{"type":"string"},"reason":{"type":"string"},"rfpRef":{"type":"string"},"instructions":{"type":"string"},
+   "coversCriteria":{"type":"array","items":{"type":"string"}}},"required":["type","title","reason"]}},
+ "requestedParts":{"type":"array","items":{"type":"object","properties":{
+   "part":{"type":"string"},"rfpRef":{"type":"string"},"sectionIndex":{"type":"integer"},"note":{"type":"string"}},
+   "required":["part","sectionIndex"]}},
+ "notes":{"type":"string"}},
+ "required":["sections","requestedParts","notes"]}
+""";
+
+    public async Task<OutlinePlan?> PlanAsync(KnowledgeContext ctx, RfpBrief? brief, List<SectionConfig> library, List<Section> current,
+        string? instructions, CancellationToken ct)
+    {
+        var criteria = brief?.EvaluationCriteria ?? [];
+        OutlinePlan? result = null;
+        var profile = new AgentProfile
+        {
+            Name = "outline-planner",
+            SystemPrompt = SystemPrompt,
+            Tools = [SharedTools.ReadRfp(ctx)],
+            TerminalTool = "submit_outline",
+            TerminalDescription = "Submit the outline of this proposal. Ends the run.",
+            TerminalSchema = Schema,
+            MaxTurns = 8,
+            ReasoningEffort = "medium",
+            OnTerminal = (args, attempt) =>
+            {
+                var errors = new List<string>();
+                var plan = Validate(args, library, criteria, errors);
+                if (errors.Count > 0 && attempt == 1) return Task.FromResult<string?>(string.Join("\n", errors.Select(e => "- " + e)));
+                if (plan.Sections.Count == 0) return Task.FromResult<string?>("- sections must not be empty");
+                plan.Instructions = instructions;
+                result = plan;
+                return Task.FromResult<string?>(null);
+            },
+        };
+
+        var sb = new StringBuilder();
+        var p = ctx.Project;
+        sb.AppendLine($"Project: {p.Name} for customer {p.Customer}" + (p.Deadline is { } d ? $", submission deadline {d:yyyy-MM-dd}." : "."));
+        var rfpText = string.Join("\n", ctx.RfpFiles.Select(f => f.Text));
+        sb.AppendLine($"Language of the RFP: {SectionDrafter.DetectLanguage(rfpText)}.");
+        sb.AppendLine();
+        sb.AppendLine("Section library (type key · title · what it is for · in the generic default):");
+        foreach (var c in library) sb.AppendLine($"- {c.Key} · {c.Title} · {c.Summary} · {(c.DefaultIncluded ? "default" : "optional")}");
+        sb.AppendLine();
+        if (criteria.Count > 0)
+        {
+            sb.AppendLine("Evaluation criteria (cover each with at least one part):");
+            for (var i = 0; i < criteria.Count; i++) sb.AppendLine($"- C{i + 1}: {criteria[i].Criterion}{(criteria[i].WeightPct is { } w ? $" ({w:0.#} %)" : "")}");
+            sb.AppendLine();
+        }
+        var edited = current.Where(s => s.Origin == SectionOrigin.User).ToList();
+        if (edited.Count > 0)
+        {
+            sb.AppendLine("Parts the bid manager already added or changed (keep them unless the instructions say otherwise):");
+            foreach (var s in edited) sb.AppendLine($"- {s.ConfigKey} · \"{s.Title}\" · {(s.Included ? "included" : "excluded")}{(string.IsNullOrWhiteSpace(s.Instructions) ? "" : " · " + s.Instructions)}");
+            sb.AppendLine();
+        }
+        sb.AppendLine(string.IsNullOrWhiteSpace(instructions) ? "The bid manager gave no instructions." : $"INSTRUCTIONS of the bid manager: {instructions}");
+        sb.AppendLine();
+        if (brief is not null) sb.AppendLine("RFP brief:\n" + brief.Format());
+        var budget = 30000;
+        foreach (var f in ctx.RfpFiles)
+        {
+            var text = f.Text.Length <= budget ? f.Text : f.Text[..budget] + "\n[... truncated, use read_rfp to search the rest ...]";
+            budget = Math.Max(0, budget - text.Length);
+            sb.AppendLine($"RFP file \"{f.FileName}\":\n<<<\n{text}\n>>>");
+            if (budget == 0) break;
+        }
+
+        var messages = new List<LlmMessage> { new("system", SystemPrompt), new("user", sb.ToString()) };
+        var run = await loop.RunAsync(profile, messages, p.Id, null, "Outline", ct);
+        return run.Finished ? result : null;
+    }
+
+    private static OutlinePlan Validate(JsonElement a, List<SectionConfig> library, List<BriefCriterion> criteria, List<string> errors)
+    {
+        var plan = new OutlinePlan { Notes = AgentLoop.Str(a, "notes").Trim() };
+        if (a.TryGetProperty("sections", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var el in arr.EnumerateArray())
+            {
+                var type = AgentLoop.Str(el, "type").Trim();
+                var cfg = library.FirstOrDefault(c => c.Key.Equals(type, StringComparison.OrdinalIgnoreCase));
+                if (cfg is null) { errors.Add($"unknown section type '{type}'"); continue; }
+                if (cfg.Key != Outline.CustomKey && plan.Sections.Any(s => s.Type == cfg.Key)) { errors.Add($"type '{cfg.Key}' used twice; use it once or use custom"); continue; }
+                var ps = new PlannedSection
+                {
+                    Type = cfg.Key,
+                    Title = AgentLoop.Str(el, "title").Trim() is { Length: > 0 } t ? t : cfg.Title,
+                    Reason = AgentLoop.Str(el, "reason").Trim(),
+                    RfpRef = AgentLoop.Str(el, "rfpRef").Trim() is { Length: > 0 } r ? r : null,
+                    Instructions = AgentLoop.Str(el, "instructions").Trim() is { Length: > 0 } ins ? ins : null,
+                };
+                if (el.TryGetProperty("coversCriteria", out var cc) && cc.ValueKind == JsonValueKind.Array)
+                    ps.CoversCriteria = cc.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.Trim().ToUpperInvariant()).ToList();
+                if (cfg.Key == Outline.CustomKey && ps.Instructions is null) errors.Add($"custom part '{ps.Title}' needs instructions saying what it contains");
+                if (ps.Reason.Length == 0) errors.Add($"part '{ps.Title}' needs a reason");
+                plan.Sections.Add(ps);
+            }
+        else errors.Add("sections must be an array");
+
+        for (var i = 0; i < criteria.Count; i++)
+        {
+            var id = $"C{i + 1}";
+            if (plan.Sections.All(s => !s.CoversCriteria.Contains(id))) errors.Add($"evaluation criterion {id} ({criteria[i].Criterion}) is covered by no part");
+        }
+
+        if (a.TryGetProperty("requestedParts", out var rp) && rp.ValueKind == JsonValueKind.Array)
+            foreach (var el in rp.EnumerateArray())
+            {
+                var part = AgentLoop.Str(el, "part").Trim();
+                if (part.Length == 0) continue;
+                var idx = el.TryGetProperty("sectionIndex", out var iv) && iv.ValueKind == JsonValueKind.Number ? iv.GetInt32() : -1;
+                var note = AgentLoop.Str(el, "note").Trim();
+                if (idx >= plan.Sections.Count || idx < -1) { errors.Add($"requested part '{part}': sectionIndex {idx} is out of range"); idx = -1; }
+                if (idx == -1 && note.Length == 0) errors.Add($"requested part '{part}' is not covered; cover it or give a note why not");
+                plan.RequestedParts.Add(new RequestedPart { Part = part, RfpRef = AgentLoop.Str(el, "rfpRef").Trim() is { Length: > 0 } r ? r : null, SectionIndex = idx, Note = note.Length > 0 ? note : null });
+            }
+        return plan;
+    }
+}

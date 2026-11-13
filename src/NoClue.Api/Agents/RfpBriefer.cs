@@ -21,6 +21,8 @@ public sealed class RfpBrief
     public List<string> LegalTerms { get; set; } = [];
     public List<string> Constraints { get; set; } = [];
     public List<string> Ambiguities { get; set; } = [];
+    /// <summary>Number of RFP files the brief was built from (a deleted or added file makes it stale).</summary>
+    public int FileCount { get; set; }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
