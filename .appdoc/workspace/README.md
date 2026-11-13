@@ -2,8 +2,8 @@
 
 Status: **in development** (F1, 2026-11-13). This file is the agreed design and API contract for the parallel work
 streams W1–W4; once they are merged it describes the current state. **W1 (history), W2 (expectations, gates,
-review) and W3 (closed-form questions) are implemented** (see the "as built" parts below); W4 (UI) and W5 (AI score,
-Improve with AI) are in progress.
+review) and W3 (closed-form questions) and W4 (UI) are implemented** (see the "as built" parts below); W5 (AI score,
+Improve with AI) is in progress.
 
 Visual design: Design canvas "NoClue – Section workspace" (3 screens: expert works on a section · what changed since my
 last visit · attachment → facts → table).
@@ -234,12 +234,68 @@ the cap of 5 open questions per draft are deterministic in
 [drafting → Questions](../drafting/README.md#questions-closed-form-w3). Extras beyond the contract: a bare "yes" also
 confirms a `confirm` suggestion; `points` is 0–100.
 
-### W4 — UI
+### W4 — UI (as built)
 
-Follows the canvas: header (title, owner, stepper Brief → Draft → Fill gaps → Score → Approve, AI score, expert
-score, Improve with AI (disabled until F1 has the judge round), Approve with gates), gate chips, "since your last
-visit" strip → changes view, content with change markers (violet AI / teal people, reason chip, diff toggle),
-right column: "N things only you know" (top 3 open questions for the acting persona, closed forms),
-expectation tiles (size = points, colour = state), score by criterion (AI dot, expert clicks 1–5). Existing cards
-(chat, materials, checklist, owner, playbook, answer proposals) stay reachable but secondary. Every new panel hides
-itself when its endpoint answers 404, so the UI can merge before the backends.
+Page `web/src/pages/SectionWorkspace.tsx`, parts in `web/src/components/workspace/`, client in `web/src/api/workspace.ts`.
+
+**Tolerant client.** Every W1/W2 read answers `null` when the route is missing (404 / 405 / 501, or a non-JSON body
+from the SPA fallback) and every field is defaulted, so each panel hides itself and the page works on a backend
+without W1/W2/W3 (then the old readiness bar is shown in the header instead of the expectation tiles). W3 fields are
+optional on `SectionQuestion` (`web/src/api/types.ts`); a question without `kind` is a text question.
+
+**Main view** (`/sections/:id`)
+
+- Header (`Header.tsx`): breadcrumb, title, status, owner, deadline, version; **AI score** badge (latest
+  `scoreTrend` score, else the weighted criterion `aiScore` × 20; delta since the last visit; "soon" when W2 is there but
+  no AI score yet), **Your score** badge (weighted expert scores × 20, or "n / m" while incomplete); Re-analyze;
+  Improve with AI (disabled until the judge round); **Approve**. Stepper Brief → Draft → Fill gaps → Score → Approve
+  derived in `common.tsx/deriveStep`: pending without text = Brief, drafting / no text = Draft, open questions or a
+  failing blocking gate (without W2: missing items) = Fill gaps, unscored criteria = Score, else Approve; approved = all
+  done; `failed` marks the current step red. Gate chips: ✓ teal ok, ✕ red blocking, ● amber attention.
+- Approve: with W2 it is `PUT /review { verdict: 'approve' }`. Known failing blocking gates open the block panel at once;
+  a 409 opens the same panel with the failing blocking gates from the answer (the server sends all gates, the client
+  keeps `!ok && blocking`). "Approve with override" needs a comment and sends `override: true, comment`. Without W2 the
+  old `POST /approve` with the readiness confirm is used.
+- "Since your last visit" strip (`SinceStrip.tsx`, only with W1): AI / people counts with summaries on hover, score
+  trend bars, "See what changed" → `?view=changes`. `POST /visit` runs once per page open per viewer (persona name);
+  the first `previousVisitAt` of the browser session is kept in `sessionStorage` (`noclue.visit.<id>.<viewer>`) so a
+  reload does not empty the strip; `GET /changes?since=<previousVisitAt>&viewer=`; a first visit (null) uses the
+  epoch and is labelled "Your first visit".
+- Content (`ContentView.tsx`): the text is split with the shared paragraph rule, ported 1:1 from `Data/Paragraphs.cs`
+  (`paragraphs.ts`: headings are not paragraphs and only set `heading`, index counts paragraphs only, list / table one
+  paragraph, fenced code one paragraph, `---` separates). Each paragraph renders on its own: thin violet / teal bar =
+  who last changed it (`changes.current`), reason chip on hover or click (who, when, why, revision, word diff). Toggle
+  "Show changes since last visit" (default on): paragraphs in `changes.paragraphs` get a strong violet (AI) / teal
+  (people) border, reason chip, inline word diff for `changed`, "new" for `added`; runs of ≥ 2 untouched paragraphs
+  without open points collapse to "N paragraphs unchanged, no open points · expand" (headings just above a shown
+  paragraph stay visible). Removed paragraphs carry their OLD index, so they are listed apart in a "N removed" strip.
+  Paragraphs with `[TBD …]` or with a non-done expectation get an amber border and chips ("waits for ②" when the
+  expectation's question is among the persona's questions). Edit (markdown) and the Agent playbook tab are unchanged.
+- Right column (first on phones): **"N things only you know"** (`OnlyYouKnow.tsx`): open questions of the acting
+  persona (assignee = persona expert id, unassigned → section owner; the bid owner sees all), sorted by `points`, top 3
+  shown, the rest under "N more questions". Forms by `kind`: `confirm` (suggestion in an editable field, Confirm /
+  Answer), `choice` (option chips, "AI pick" mark, Other… free text, Send), `number` (value + unit → answer
+  "`<value> <unit>`"), `upload` (drop zone → `POST /sections/{id}/files`, then answer "`uploaded: <file>`"), `text`
+  fallback (also for confirm without suggestion / choice without options). AI suggestion source shown under the form.
+  Footer "The rest AI handles itself: N proposals ready to review" opens the Proposals tab.
+  **What the client expects** (`ExpectationTiles.tsx`): grid tiles, size by points (≥ 20 big, ≥ 12 wide), colour by
+  state (teal done, amber partial, red missing, dashed amber decision); click → scroll to the paragraph, else the
+  question, else by `action` (answer → All questions tab, upload → Materials, decide → Checklist, kb → Knowledge, ai →
+  Assistant with a prefilled prompt). **Score by criterion** (`CriteriaScore.tsx`): 1–5 per criterion, ● AI marker,
+  ◆ expert; click scores (`PUT /review` with all current scores), clicking the own score again clears it
+  (`score: null`); "AI and you disagree" when they differ by ≥ 1; the criterion name expands the AI rationale and
+  losing points. Only editable when the review route exists.
+- Secondary tabs below the text (`Secondary.tsx`): Proposals (assistant and answer proposals), All questions (the
+  existing question cards with history), Assistant (chat), Checklist, Materials, Owner — the previous cards, moved.
+  Default tab: Proposals when something is proposed, else All questions when open, else Assistant.
+
+**Changes view** (`?view=changes`, `ChangesView.tsx`): back link, period switch (last visit / 24 h / everything),
+cards "AI did" / "People did" / "Score by round", timeline (newest first; dot = AI or initials; "because:" chip in
+actor colour, amber for `check`, red for `patch-rejected`), "Waiting for your decision" with the proposed patches
+(accept / reject as before), changed paragraphs with heading, reason chip, kind and revision, inline word diff.
+Rejecting an applied change with a reason is F3. Without W1 the view says the history is not available.
+
+**Dev fixture**: `?fixture=1` under `vite dev` only (`import.meta.env.DEV`) renders every panel from fictional,
+contract-shaped data (`components/workspace/fixture.ts`, demo "City library services portal"); answering, scoring,
+approving (incl. the 409 gate block and override) work in memory. Calls of the old cards (chat, patches) still go to
+the real API and fail there.
