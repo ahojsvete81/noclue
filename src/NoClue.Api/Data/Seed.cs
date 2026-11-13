@@ -88,6 +88,19 @@ public static class Seed
             ALTER TABLE dbo.KbDocuments ADD Language nvarchar(max) NULL;
         IF COL_LENGTH('dbo.KbDocuments', 'WhyWon') IS NULL
             ALTER TABLE dbo.KbDocuments ADD WhyWon nvarchar(max) NULL;
+        IF OBJECT_ID(N'dbo.SectionReviews', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.SectionReviews (
+                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_SectionReviews PRIMARY KEY,
+                SectionId int NOT NULL,
+                Author nvarchar(max) NOT NULL,
+                Scores nvarchar(max) NOT NULL,
+                Verdict nvarchar(max) NULL,
+                Comment nvarchar(max) NULL,
+                OverriddenGates nvarchar(max) NOT NULL,
+                UpdatedAt datetime2 NOT NULL);
+            CREATE UNIQUE INDEX IX_SectionReviews_SectionId ON dbo.SectionReviews (SectionId);
+        END
         """;
 
     public static async Task EnsureAsync(NoClueDb db, string contentRoot, bool reset = false)

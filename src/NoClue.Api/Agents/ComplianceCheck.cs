@@ -201,6 +201,21 @@ public sealed partial class ComplianceCheck
             must.Count, must.Count(r => answered.Contains(r.Id)), rowsAdded, toConfirm, UnconfirmedFull.Count, _ownsMatrix);
     }
 
+    /// <summary>One requirement's row in the matrix (workspace expectations, W2): the level as <see cref="StatusOf"/> reads it
+    /// and whether the cell carries a [TBD] marker ("Full [TBD: confirm]" = answered, claim open); <c>RowMarked</c>: a [TBD]
+    /// marker in any cell of the row (e.g. "Fully met" with "[TBD: provide the certificate]" in the how-we-meet-it column).</summary>
+    public sealed record RequirementRow(string Id, string Level, bool Marked, bool RowMarked, string Cell);
+
+    /// <summary>Per requirement ID the first matrix row that holds it; requirements without a row are absent.</summary>
+    public Dictionary<string, RequirementRow> Rows(string content)
+    {
+        var result = new Dictionary<string, RequirementRow>(StringComparer.Ordinal);
+        foreach (var r in Parse(content).SelectMany(m => m.Rows))
+            foreach (var id in r.ReqIds)
+                result.TryAdd(id, new RequirementRow(id, StatusOf(r.Status), TbdRx().IsMatch(r.Status), r.Cells.Any(c => TbdRx().IsMatch(c)), r.Status));
+        return result;
+    }
+
     /// <summary>Downgrades the coverage / status checklist items the summary contradicts and adds the engine's count to the note.</summary>
     public void AdjustItems(List<SectionItem> items, Summary sum)
     {

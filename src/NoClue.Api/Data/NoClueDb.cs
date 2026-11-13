@@ -17,6 +17,7 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<AgentEvent> AgentEvents => Set<AgentEvent>();
+    public DbSet<SectionReview> SectionReviews => Set<SectionReview>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -64,5 +65,11 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
         b.Entity<ChatMessage>(e => e.HasIndex(x => x.SectionId));
         b.Entity<TaskItem>(e => e.HasIndex(x => x.ProjectId));
         b.Entity<AgentEvent>(e => e.HasIndex(x => new { x.ProjectId, x.Id }));
+        b.Entity<SectionReview>(e =>
+        {
+            e.HasIndex(x => x.SectionId).IsUnique();
+            e.Property(x => x.Scores).AsJson();
+            e.Property(x => x.OverriddenGates).AsJson();
+        });
     }
 }

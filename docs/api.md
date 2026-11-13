@@ -138,6 +138,16 @@ New fields: `Section.agentState | agentNote | agentUpdatedAt`; `SectionQuestion.
 agentNote | patchId | followUpOf` (plus `assigneeExpertId | assigneeReason` from playbook routing);
 `SectionPatch.origin | questionIds`, status `superseded`; `ItemUpdate.reason`.
 
+### Section workspace: expectations, gates, review (W2)
+
+Deterministic, no LLM. Shapes and rules: [`.appdoc/workspace/`](../.appdoc/workspace/README.md) (`ExpectationsView`, `Expectation`, `Gate`, `CriterionView`, `SectionReviewView`).
+
+| Method | Route | Body | Returns / effect |
+|---|---|---|---|
+| GET | `/sections/{id}/expectations` | – | `ExpectationsView { sectionId, expectations[], gates[], criteria[] }`. Expectations: the bid manager's instructions (`instr`), the evaluation criteria the outline maps to the section (`crit:C1`), the checklist items (playbook and client `rfp-N` / `user-N`), and for the section that holds the compliance matrix one per brief requirement (`req:FR-07`). `points` sum to 100 per section; `state` `done` · `partial` · `missing` · `decision`; `action` `answer` (+ `questionId`) · `upload` · `kb` · `decide` · `ai` · null; `paragraph` = index of the paragraph (blank-line split, a table or list is one) holding the evidence quote or requirement ID. Gates `must` (blocking for the matrix holder), `figures` (blocking), `tbd`, `length` (blocking when over budget), `decisions`. Criteria carry `expertScore` / `expertComment` from the review; `aiScore`, `aiRationale` null and `aiLosingPoints` [] until the judge exists. 404 unknown section. |
+| GET | `/sections/{id}/review` | – | `SectionReviewView { sectionId, author, scores[{ criterionId, score, comment }], verdict, comment, overriddenGates[], updatedAt }` or `null` |
+| PUT | `/sections/{id}/review` | `{ author, scores?: [{ criterionId, score (1–5, null clears), comment? }], verdict?: approve · return, comment?, override? }` | `SectionReviewView`. Scores merge by criterion (400 for an unknown criterion of the section or a score outside 1–5). `approve` → section `approved` when no blocking gate fails; otherwise 409 `{ message, gates }` (all gates; nothing saved) unless `override: true` with a `comment` (failing gate keys recorded in `overriddenGates`). `return` → section `needs_expert` (kept while drafting), `overriddenGates` cleared. Events for scores, approval (with overridden gates), return and comments. `POST /sections/{id}/approve` is unchanged. |
+
 ## Rules every track keeps
 
 - Readiness % comes from `Readiness.Compute` over item states. The model never writes a percentage.

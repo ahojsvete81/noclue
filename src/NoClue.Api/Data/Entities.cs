@@ -407,3 +407,32 @@ public class AgentEvent
     public string Message { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+// ---------- Section workspace (F1, W2): the expert's review, see .appdoc/workspace/README.md ----------
+
+public static class ReviewVerdict
+{
+    public const string Approve = "approve";
+    public const string Return = "return";
+}
+
+/// <summary>The expert's review of a section: scores per evaluation criterion and the final verdict. One per section.</summary>
+public class SectionReview
+{
+    public int Id { get; set; }
+    public int SectionId { get; set; }
+    public string Author { get; set; } = "";        // who changed it last
+    public List<CriterionScore> Scores { get; set; } = [];
+    public string? Verdict { get; set; }            // null | approve | return
+    public string? Comment { get; set; }
+    /// <summary>Keys of the blocking gates that failed when the expert approved anyway (override with a comment).</summary>
+    public List<string> OverriddenGates { get; set; } = [];
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class CriterionScore
+{
+    public string CriterionId { get; set; } = "";   // "C1".. (evaluation criteria of the RFP brief, as the outline maps them)
+    public int Score { get; set; }                  // 1-5
+    public string? Comment { get; set; }
+}

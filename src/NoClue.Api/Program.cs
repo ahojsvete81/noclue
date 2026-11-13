@@ -42,6 +42,7 @@ api.MapSectionEndpoints();    // Endpoints/SectionEndpoints.cs   (core API track
 api.MapKnowledgeEndpoints();  // Endpoints/KnowledgeEndpoints.cs (core API track)
 api.MapPlaybookEndpoints();   // Endpoints/PlaybookEndpoints.cs  (section playbooks, Playbooks/*.md)
 api.MapAgentEndpoints();      // Agents/AgentEndpoints.cs        (agents track)
+api.MapWorkspaceEndpoints();  // Endpoints/WorkspaceEndpoints.cs (section workspace W2: expectations, gates, review)
 
 app.MapFallbackToFile("index.html");
 app.Run();
