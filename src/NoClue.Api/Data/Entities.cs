@@ -187,6 +187,8 @@ public class Section
     public string? RfpRef { get; set; }
     /// <summary>Why the outline contains this part (shown in the outline step).</summary>
     public string? OutlineReason { get; set; }
+    /// <summary>Checklist items this client explicitly asks for, on top of the type's checklist (keys rfp-N / user-N).</summary>
+    public List<ChecklistItem> ExtraChecklist { get; set; } = [];
     public string FillMode { get; set; } = Data.FillMode.Generated;
     public int? OwnerExpertId { get; set; }
     public string? OwnerReason { get; set; }

@@ -28,6 +28,7 @@ function toRows(v: OutlineView): Row[] {
     reason: s.outlineReason,
     rfpRef: s.rfpRef,
     hasContent: s.hasContent,
+    checklist: (s.extraChecklist ?? []).map((i) => (i.weight > 1 ? `!${i.text}` : i.text)),
   }))
 }
 
@@ -98,7 +99,7 @@ export function OutlinePanel({
     mutationFn: (confirm: boolean) =>
       outlineApi.save(
         projectId,
-        rows.map(({ id, configKey, title, included, instructions }) => ({ id, configKey, title, included, instructions: instructions?.trim() || null })),
+        rows.map(({ id, configKey, title, included, instructions, checklist }) => ({ id, configKey, title, included, instructions: instructions?.trim() || null, checklist })),
         confirm,
         instructions.trim() || null,
         author,
@@ -162,7 +163,7 @@ export function OutlinePanel({
     const key = `new${Date.now()}`
     setRows((rs) => [
       ...rs.filter((r) => r.included),
-      { key, id: null, configKey: t.key, title: t.key === 'custom' ? 'New part' : t.title, included: true, instructions: null, typeTitle: t.title, origin: 'user', reason: null, rfpRef: null, hasContent: false },
+      { key, id: null, configKey: t.key, title: t.key === 'custom' ? 'New part' : t.title, included: true, instructions: null, typeTitle: t.title, origin: 'user', reason: null, rfpRef: null, hasContent: false, checklist: [] },
       ...rs.filter((r) => !r.included),
     ])
     setExpanded(key)
@@ -242,6 +243,14 @@ export function OutlinePanel({
                             </span>
                           </>
                         )}
+                        {(r.checklist?.length ?? 0) > 0 && (
+                          <>
+                            <span className="text-faint">·</span>
+                            <span className="text-teal-strong" title={r.checklist!.map((c) => c.replace(/^!/, '• ')).join('\n')}>
+                              +{r.checklist!.length} client item{r.checklist!.length > 1 ? 's' : ''}
+                            </span>
+                          </>
+                        )}
                         {r.instructions && expanded !== r.key && (
                           <>
                             <span className="text-faint">·</span>
@@ -261,6 +270,14 @@ export function OutlinePanel({
                             rows={2}
                             placeholder={r.configKey === 'custom' ? 'Required: what this part must contain (scope, format, length)…' : 'Optional instructions for the writer: scope, length, format, focus…'}
                             className={cx(inputCls, 'text-[12.5px]')}
+                          />
+                          <div className="text-[11px] font-medium text-muted">What this client asks for here (checklist, one per line, “!” = mandatory)</div>
+                          <textarea
+                            value={(r.checklist ?? []).join('\n')}
+                            onChange={(e) => update(r.key, { checklist: e.target.value.split('\n') })}
+                            rows={Math.max(2, Math.min(6, (r.checklist?.length ?? 0) + 1))}
+                            placeholder="e.g. !Revenue 2024 and 2025"
+                            className={cx(inputCls, 'font-mono text-[12px]')}
                           />
                         </div>
                       )}

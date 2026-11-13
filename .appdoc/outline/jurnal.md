@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-11-13 — client-specific checklist items, stable re-proposals (OUT-05)
+- **Why:** readiness and questions should measure what *this* client asks for, not only generic items per type; a
+  re-proposal must not throw away the bid manager's decisions or the experts' progress.
+- **What:** `Section.ExtraChecklist` (column `Sections.ExtraChecklist`); outline agent proposes items per part;
+  `Outline.MergeItems / SyncItems / EffectiveChecklist / WithChecklist`; analysis and drafter use the effective
+  checklist; `PUT /projects/{id}/outline` rows accept `checklist`; outline UI edits items. Re-proposals get the current
+  outline and keep it; person-excluded parts stay excluded, person-added parts stay; the `!` weight marker is stripped
+  from item texts.
+- **Verified** (DWH/BI pilot copy, local test instance): items specific and in German (e.g. revenue 2024/2025 and
+  shareholder structure, partner status per technology, 99.5 % availability 8–18 h); a person's added item lowered the
+  section's readiness 22 % → 9 %; re-proposal kept the excluded legal and cover letter parts out; re-draft of the
+  company profile rated the client items (2 sourced, 5 missing) and asked for exactly those; two re-proposals in a row:
+  12/12 parts, order and titles unchanged, 11/12 item lists unchanged, no item with unchanged text lost its state.
+- **Impact:** new column `Sections.ExtraChecklist` (added on startup).
+
 ## 2026-11-13 — configurable outline: library, model, outline agent, outline step (OUT-01 to OUT-04)
 - **Why:** agreed direction: each customer gets the structure they ask for; the default is a proposal, not a template.
 - **What:**

@@ -46,6 +46,7 @@ public class NoClueDb(DbContextOptions<NoClueDb> options) : DbContext(options)
             e.Property(x => x.BackupExpertIds).AsJson();
             e.Property(x => x.Items).AsJson();
             e.Property(x => x.Questions).AsJson();
+            e.Property(x => x.ExtraChecklist).AsJson();
         });
         b.Entity<SectionPatch>(e =>
         {

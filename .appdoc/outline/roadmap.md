@@ -12,7 +12,7 @@ Three layers:
 3. **Outline proposal**: built from the RFP brief. Precedence: structure the RFP prescribes → bid manager's choice
    → template for the tender type → generic default.
 
-OUT-01 to OUT-04 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md](README.md)).
+OUT-01 to OUT-05 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md](README.md)).
 
 ## Decisions
 
@@ -27,12 +27,11 @@ OUT-01 to OUT-04 are done (2026-11-13, see [jurnal.md](jurnal.md) and [README.md
 
 | ID | Phase | Scope | Done when |
 |---|---|---|---|
-| OUT-05 | RFP-specific checklist items | The planner adds checklist items per section from what the client explicitly asks for (e.g. "revenue of the last two years", "shareholder structure", "partner status per technology"), with weight and origin `rfp`. Readiness and questions to experts then follow the client's ask. | Readiness of a section drops when a client-requested item is missing; the question for it reaches the right expert. |
 | OUT-06 | Output follows the outline | Export uses the outline's order, titles and forms: docx chapters; slides (pptx) when the tender is a workshop / presentation; spreadsheet when the RFP gives a commercial form. Page or time budgets from the RFP brief are checked. | Exports of both demo RFPs mirror the structure each client asked for. |
 | OUT-07 | Templates per tender type | Saved outlines: formal public RFP, private invitation with workshop, prequalification / RFI, framework agreement. A template can be saved from a finished project. | A new project of a known type starts from its template instead of the generic default. |
 | OUT-08 | Measured in the eval loop | Outline coverage (requested parts covered, nothing unrequested of size) becomes a metric of the evaluation loop ([drafting roadmap](../drafting/roadmap.md), DR-06). | The metric runs on every eval case. |
 
-Order: OUT-05 → OUT-06 → OUT-07. OUT-08 as soon as the eval loop exists. Smaller follow-ups: OUT-09 drag and drop and
+Order: OUT-06 → OUT-07. OUT-08 as soon as the eval loop exists. Smaller follow-ups: OUT-09 drag and drop and
 "what changed" when re-proposing; OUT-10 section owners can suggest outline changes.
 
 ## Risks

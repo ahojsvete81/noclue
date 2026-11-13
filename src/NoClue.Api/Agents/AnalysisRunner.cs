@@ -169,7 +169,7 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         {
             var c = configs.FirstOrDefault(x => x.Key == s.ConfigKey);
             if (c is null) continue;
-            s.Items = c.Checklist.Select(i => new SectionItem { Key = i.Key, Text = i.Text, Weight = i.Weight }).ToList();
+            s.Items = Outline.EffectiveChecklist(c, s).Select(i => new SectionItem { Key = i.Key, Text = i.Text, Weight = i.Weight }).ToList();
             s.Content = "";
             s.Questions = [];
             s.Status = SectionStatus.Pending;
@@ -237,7 +237,8 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
         var projectId = section.ProjectId;
         try
         {
-            var config = await db.SectionConfigs.AsNoTracking().FirstAsync(c => c.Key == section.ConfigKey, ct);
+            // The type's checklist plus the items this client asks for in this section (outline, OUT-05).
+            var config = Outline.WithChecklist(await db.SectionConfigs.AsNoTracking().FirstAsync(c => c.Key == section.ConfigKey, ct), section);
             var ctx = await KnowledgeContext.LoadAsync(db, projectId, ct);
             // Only the sections of the outline count: owners, dependencies and the outline context for the drafter.
             var allSections = await db.Sections.AsNoTracking().Where(s => s.ProjectId == projectId && s.Included).OrderBy(s => s.Order).ToListAsync(ct);
@@ -257,6 +258,8 @@ public sealed class AnalysisRunner(IServiceScopeFactory scopes, EventWriter even
             }
             if (section.Items.Count == 0)
                 section.Items = config.Checklist.Select(i => new SectionItem { Key = i.Key, Text = i.Text, Weight = i.Weight }).ToList();
+            else if (includeExpertInput)
+                Outline.SyncItems(section, config.Checklist);   // client items added or removed since the last draft
             var before = section.Items.Select(i => new SectionItem { Key = i.Key, Text = i.Text, Weight = i.Weight, State = i.State, Note = i.Note, Sources = i.Sources.ToList() }).ToList();
 
             section.Status = SectionStatus.Drafting;

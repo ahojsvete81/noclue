@@ -329,6 +329,9 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         sb.AppendLine();
         sb.AppendLine("Checklist (rate every key exactly once):");
         foreach (var c in cfg.Checklist) sb.AppendLine($"- \"{c.Key}\" (weight {c.Weight}): {c.Text}");
+        if (cfg.Checklist.Any(c => c.Key.StartsWith(Outline.RfpItemPrefix) || c.Key.StartsWith(Outline.UserItemPrefix)))
+            sb.AppendLine($"Items \"{Outline.RfpItemPrefix}*\" / \"{Outline.UserItemPrefix}*\" are what THIS client explicitly asks for in this part (from the RFP or the bid manager). " +
+                          "Answer each one visibly in the content, in the client's words. Sourced when a source gives exactly what is asked; missing → a question naming the client's request.");
         sb.AppendLine();
         sb.AppendLine(input.Owner is null ? "Section owner: none found." : $"Section owner: {input.Owner.Name} (expert:{input.Owner.Id}), {input.Owner.RoleTitle}.");
         if (input.Backups.Count > 0) sb.AppendLine("Backups: " + string.Join(", ", input.Backups.Select(b => $"{b.Name} (expert:{b.Id})")));

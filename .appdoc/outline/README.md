@@ -45,6 +45,25 @@ and exported.
 - Manual edit `PUT /projects/{id}/outline` (`OutlineService.ApplyEditAsync`): the list is the order; new rows create
   sections; changed rows get origin `user`; open tasks of excluded sections are closed; `confirm` sets `confirmed`.
 
+## Client-specific checklist items (OUT-05)
+
+- `Section.ExtraChecklist`: what this client explicitly asks to see in the part, on top of the type's checklist; keys
+  `rfp-N` (from the outline agent) and `user-N` (added by a person); weight 2 = mandatory / pass-fail.
+- The outline agent proposes up to 6 per part (it sees each type's standard checklist so it does not repeat it).
+  [`Outline.MergeItems`](../../src/NoClue.Api/Data/Outline.cs): an unchanged text keeps its key; new texts get the next
+  free key. [`Outline.SyncItems`](../../src/NoClue.Api/Data/Outline.cs) keeps an item's state only when key **and**
+  text are unchanged, so a re-worded request starts as missing.
+- Items join the section at once (apply of a plan, `PUT` with `checklist`), readiness is recomputed — a request the
+  section does not answer yet lowers readiness immediately. `Outline.EffectiveChecklist` / `WithChecklist` give the
+  analysis and the drafter the type's checklist plus these items; the drafter answers each visibly and asks the expert
+  for missing ones.
+
+## Stability of re-proposals
+
+The agent gets the current outline (parts, titles, RFP references, items) and keeps it unless the bid manager's
+instructions or RFP content it misses require a change; it says what it changed in `notes`. Parts a person excluded
+stay excluded (requested parts they would cover are marked "excluded by the bid manager"); parts a person added stay.
+
 ## Effects on drafting and export
 
 - [`AnalysisRunner`](../../src/NoClue.Api/Agents/AnalysisRunner.cs) resets, routes and drafts only included sections;
@@ -59,7 +78,8 @@ and exported.
 [`OutlinePanel`](../../web/src/components/OutlinePanel.tsx) on the project board
 ([`ProjectBoard`](../../web/src/pages/ProjectBoard.tsx)): proposes automatically on the first visit when an RFP is
 uploaded and nothing is decided yet; parts with checkbox, editable title, type, origin, RFP reference, reason,
-instructions (pencil), move up / down, delete for empty custom parts; "Add part" from the library or custom;
+instructions and the client checklist (pencil; one item per line, `!` = mandatory; "+N client items" in the
+row), move up / down, delete for empty custom parts; "Add part" from the library or custom;
 "Not in this proposal" list; right column "What the RFP asks for" with the covering part; outline instructions and
 "Propose again"; Save / Confirm. The section table shows included sections only. API client:
 [`api/outline.ts`](../../web/src/api/outline.ts).
@@ -67,7 +87,6 @@ instructions (pencil), move up / down, delete for empty custom parts; "Add part"
 ## Limits
 
 - Output form is docx only (no slides or spreadsheets yet, OUT-06).
-- Checklist items are still generic per type (client-specific items: OUT-05).
 - Reordering is by buttons, not drag and drop.
 
 Roadmap: [roadmap.md](roadmap.md).

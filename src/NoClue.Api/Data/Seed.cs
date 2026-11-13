@@ -52,6 +52,8 @@ public static class Seed
             ALTER TABLE dbo.Sections ADD RfpRef nvarchar(max) NULL;
         IF COL_LENGTH('dbo.Sections', 'OutlineReason') IS NULL
             ALTER TABLE dbo.Sections ADD OutlineReason nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Sections', 'ExtraChecklist') IS NULL
+            ALTER TABLE dbo.Sections ADD ExtraChecklist nvarchar(max) NOT NULL CONSTRAINT DF_Sections_ExtraChecklist DEFAULT N'[]';
         IF COL_LENGTH('dbo.SectionConfigs', 'DefaultIncluded') IS NULL
             ALTER TABLE dbo.SectionConfigs ADD DefaultIncluded bit NOT NULL CONSTRAINT DF_SectionConfigs_DefaultIncluded DEFAULT 1;
         IF COL_LENGTH('dbo.SectionConfigs', 'Summary') IS NULL

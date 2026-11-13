@@ -31,7 +31,15 @@ public sealed class PlannedSection
     public string? RfpRef { get; set; }
     public string? Instructions { get; set; }
     public List<string> CoversCriteria { get; set; } = [];
+    /// <summary>What this client explicitly asks to see in this part beyond the type's checklist.</summary>
+    public List<PlannedItem> Checklist { get; set; } = [];
     public int? SectionId { get; set; }   // set when applied
+}
+
+public sealed class PlannedItem
+{
+    public string Text { get; set; } = "";
+    public int Weight { get; set; } = 1;
 }
 
 public sealed class RequestedPart
@@ -64,6 +72,11 @@ Rules
   30-minute agenda item", "pilot scope only"); omit when there is nothing specific.
 - coversCriteria: the IDs of the evaluation criteria (C1, C2, ...) this part earns points for. Every criterion must be
   covered by at least one part.
+- checklist: the concrete things THIS client explicitly asks to see in this part that the type's standard checklist
+  (shown in the library) does not already name, e.g. "Umsatz 2024 und 2025", "Partner status Microsoft / Qlik / Theobald",
+  "CV of the security lead with Czech language", "fixed monthly support fee for 24 months". Short, specific, in the
+  language of the RFP, at most 6 per part; weight 2 for pass/fail or explicitly mandatory items, else 1. Leave it empty
+  when the standard checklist already covers what the client asks.
 - requestedParts: EVERY item the RFP asks to be submitted, presented or answered (documents, data, forms, agenda points,
   annexes), each with the index (0-based) of the part that covers it, or -1 and a note when we deliberately do not cover it.
 - The bid manager's instructions (if given) win over everything except the client's mandatory requirements; when they
@@ -77,7 +90,9 @@ Then call submit_outline once.
  "sections":{"type":"array","items":{"type":"object","properties":{
    "type":{"type":"string","description":"section type key from the library"},
    "title":{"type":"string"},"reason":{"type":"string"},"rfpRef":{"type":"string"},"instructions":{"type":"string"},
-   "coversCriteria":{"type":"array","items":{"type":"string"}}},"required":["type","title","reason"]}},
+   "coversCriteria":{"type":"array","items":{"type":"string"}},
+   "checklist":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"weight":{"type":"integer"}},"required":["text"]}}},
+   "required":["type","title","reason"]}},
  "requestedParts":{"type":"array","items":{"type":"object","properties":{
    "part":{"type":"string"},"rfpRef":{"type":"string"},"sectionIndex":{"type":"integer"},"note":{"type":"string"}},
    "required":["part","sectionIndex"]}},
@@ -118,8 +133,9 @@ Then call submit_outline once.
         var rfpText = string.Join("\n", ctx.RfpFiles.Select(f => f.Text));
         sb.AppendLine($"Language of the RFP: {SectionDrafter.DetectLanguage(rfpText)}.");
         sb.AppendLine();
-        sb.AppendLine("Section library (type key · title · what it is for · in the generic default):");
-        foreach (var c in library) sb.AppendLine($"- {c.Key} · {c.Title} · {c.Summary} · {(c.DefaultIncluded ? "default" : "optional")}");
+        sb.AppendLine("Section library (type key · title · what it is for · in the generic default · standard checklist):");
+        foreach (var c in library)
+            sb.AppendLine($"- {c.Key} · {c.Title} · {c.Summary} · {(c.DefaultIncluded ? "default" : "optional")} · checklist: {string.Join("; ", c.Checklist.Select(i => i.Text))}");
         sb.AppendLine();
         if (criteria.Count > 0)
         {
@@ -132,6 +148,17 @@ Then call submit_outline once.
         {
             sb.AppendLine("Parts the bid manager already added or changed (keep them unless the instructions say otherwise):");
             foreach (var s in edited) sb.AppendLine($"- {s.ConfigKey} · \"{s.Title}\" · {(s.Included ? "included" : "excluded")}{(string.IsNullOrWhiteSpace(s.Instructions) ? "" : " · " + s.Instructions)}");
+            sb.AppendLine();
+        }
+        // Re-proposal: keep the outline stable; change only what new instructions or new RFP files require.
+        var proposedBefore = current.Where(s => s.Included && s.Origin != SectionOrigin.Default).OrderBy(s => s.Order).ToList();
+        if (proposedBefore.Count > 0)
+        {
+            sb.AppendLine("CURRENT OUTLINE (proposed earlier; experts may already work on it). Keep it — same parts, order, titles and " +
+                          "checklist texts — and change only what the bid manager's instructions or RFP content it misses require. Say what you changed in notes:");
+            foreach (var s in proposedBefore)
+                sb.AppendLine($"- {s.ConfigKey} · \"{s.Title}\"{(s.RfpRef is null ? "" : " · " + s.RfpRef)}" +
+                              (s.ExtraChecklist.Count == 0 ? "" : " · checklist: " + string.Join("; ", s.ExtraChecklist.Select(i => (i.Weight > 1 ? "!" : "") + i.Text))));
             sb.AppendLine();
         }
         sb.AppendLine(string.IsNullOrWhiteSpace(instructions) ? "The bid manager gave no instructions." : $"INSTRUCTIONS of the bid manager: {instructions}");
@@ -171,6 +198,17 @@ Then call submit_outline once.
                 };
                 if (el.TryGetProperty("coversCriteria", out var cc) && cc.ValueKind == JsonValueKind.Array)
                     ps.CoversCriteria = cc.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.Trim().ToUpperInvariant()).ToList();
+                if (el.TryGetProperty("checklist", out var cl) && cl.ValueKind == JsonValueKind.Array)
+                    foreach (var it in cl.EnumerateArray())
+                    {
+                        var text = it.ValueKind == JsonValueKind.String ? it.GetString() ?? "" : AgentLoop.Str(it, "text");
+                        if (string.IsNullOrWhiteSpace(text)) continue;
+                        if (ps.Checklist.Count >= 6) { errors.Add($"part '{ps.Title}': at most 6 checklist items"); break; }
+                        var w = it.ValueKind == JsonValueKind.Object && it.TryGetProperty("weight", out var wv) && wv.ValueKind == JsonValueKind.Number ? wv.GetInt32() : 1;
+                        text = text.Trim();
+                        if (text.StartsWith('!')) { text = text.TrimStart('!').Trim(); w = 2; }   // the "!" marker of the current outline listing
+                        ps.Checklist.Add(new PlannedItem { Text = text, Weight = Math.Clamp(w, 1, 2) });
+                    }
                 if (cfg.Key == Outline.CustomKey && ps.Instructions is null) errors.Add($"custom part '{ps.Title}' needs instructions saying what it contains");
                 if (ps.Reason.Length == 0) errors.Add($"part '{ps.Title}' needs a reason");
                 plan.Sections.Add(ps);

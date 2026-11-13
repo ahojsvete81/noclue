@@ -3,12 +3,14 @@ using NoClue.Api.Data;
 
 namespace NoClue.Api.Agents;
 
-public record OutlineEditRow(int? Id, string? ConfigKey, string? Title, bool? Included, string? Instructions);
+/// <param name="Checklist">Client-specific checklist items as texts (null = unchanged); a leading "!" means weight 2.</param>
+public record OutlineEditRow(int? Id, string? ConfigKey, string? Title, bool? Included, string? Instructions, List<string>? Checklist = null);
 public record OutlineEditRequest(List<OutlineEditRow>? Sections, bool? Confirm, string? Instructions, string? Author);
 public record OutlineProposeRequest(string? Instructions, string? Author);
 
 public record OutlineSectionView(int Id, string ConfigKey, string TypeTitle, string Number, int Order, string Title, bool Included,
-    string? Instructions, string Origin, string? RfpRef, string? OutlineReason, string Status, int ReadinessPct, bool HasContent);
+    string? Instructions, string Origin, string? RfpRef, string? OutlineReason, string Status, int ReadinessPct, bool HasContent,
+    List<ChecklistItem> ExtraChecklist);
 public record OutlineTypeView(string Key, string Title, string Summary, bool DefaultIncluded);
 public record OutlineView(int ProjectId, string Status, bool Running, string? Instructions, OutlinePlan? Plan,
     List<OutlineSectionView> Sections, List<OutlineTypeView> Types);
@@ -63,7 +65,7 @@ public static class OutlineEndpoints
         var titles = types.ToDictionary(t => t.Key, t => t.Title);
         return new OutlineView(project.Id, project.OutlineStatus, running, project.OutlineInstructions, OutlinePlan.FromJson(project.OutlinePlan),
             sections.Select(s => new OutlineSectionView(s.Id, s.ConfigKey, titles.GetValueOrDefault(s.ConfigKey, s.ConfigKey), s.Number, s.Order, s.Title,
-                s.Included, s.Instructions, s.Origin, s.RfpRef, s.OutlineReason, s.Status, s.ReadinessPct, s.Content.Length > 0)).ToList(),
+                s.Included, s.Instructions, s.Origin, s.RfpRef, s.OutlineReason, s.Status, s.ReadinessPct, s.Content.Length > 0, s.ExtraChecklist)).ToList(),
             types.Select(t => new OutlineTypeView(t.Key, t.Title, t.Summary, t.DefaultIncluded)).ToList());
     }
 }

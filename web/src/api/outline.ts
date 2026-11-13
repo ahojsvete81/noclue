@@ -20,6 +20,8 @@ export interface OutlineSection {
   status: string
   readinessPct: number
   hasContent: boolean
+  /** What this client explicitly asks for in this part, on top of the type's checklist (keys rfp-N / user-N). */
+  extraChecklist: { key: string; text: string; weight: number }[]
 }
 
 export interface OutlineType {
@@ -60,6 +62,8 @@ export interface OutlineEditRow {
   title: string
   included: boolean
   instructions: string | null
+  /** Client-specific checklist as texts; a leading "!" means mandatory (weight 2). */
+  checklist?: string[]
 }
 
 export const outlineApi = {
