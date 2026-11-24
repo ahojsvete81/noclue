@@ -1,4 +1,4 @@
-# NoClue API contract (hackathon)
+# Proposal Manager API contract (hackathon)
 
 Backend: `src/NoClue.Api` (.NET 10 Minimal API), `http://localhost:5080`, all routes under `/api`.
 JSON is camelCase. Entity shapes are in `src/NoClue.Api/Data/Entities.cs` and are returned as-is unless a

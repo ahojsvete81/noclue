@@ -157,7 +157,7 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         if (content is not null || r.Updates.Count > 0)
         {
             var older = await db.SectionPatches.Where(p => p.SectionId == section.Id && p.Status == "proposed" && p.Origin == "answers").ToListAsync();
-            foreach (var o in older) { o.Status = "superseded"; o.DecidedBy = "NoClue"; o.DecidedAt = DateTime.UtcNow; }
+            foreach (var o in older) { o.Status = "superseded"; o.DecidedBy = "Proposal Manager"; o.DecidedAt = DateTime.UtcNow; }
             patch = new SectionPatch
             {
                 SectionId = section.Id, BaseVersion = section.Version, Origin = "answers",
@@ -318,7 +318,7 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
     }
 
     private const string SystemPrompt = """
-You are the NoClue review agent. Experts of our bid team answered questions about ONE section of a proposal that answers
+You are the Proposal Manager review agent. Experts of our bid team answered questions about ONE section of a proposal that answers
 a customer RFP. You review every answer and turn the usable ones into ONE proposed change of the section. You never apply
 anything yourself: the section owner accepts or rejects your change.
 

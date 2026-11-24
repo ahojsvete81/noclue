@@ -25,7 +25,7 @@ export default function App() {
           <Route
             path="*"
             element={
-              <Empty art={<ArdelinLogo className="mb-2 w-56" />} title="Page not found — no clue where that is">
+              <Empty art={<ArdelinLogo className="mb-2 w-56" />} title="Page not found">
                 <Link className="text-violet underline" to="/">
                   Back to projects
                 </Link>

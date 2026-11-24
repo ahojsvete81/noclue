@@ -1,6 +1,6 @@
-# NoClue demo script (6–7 minutes)
+# Proposal Manager demo script (6–7 minutes)
 
-**Story in one line:** Moravia Logistics sends a 6-page RFP with a deadline in four weeks. NoClue drafts all 11 sections in a minute from the RFP and the Ardelin knowledge base, shows exactly what is still missing, routes each gap to the right expert, and the readiness bars go up as experts contribute.
+**Story in one line:** Moravia Logistics sends a 6-page RFP with a deadline in four weeks. Proposal Manager drafts all 11 sections in a minute from the RFP and the Ardelin knowledge base, shows exactly what is still missing, routes each gap to the right expert, and the readiness bars go up as experts contribute.
 
 ## Before the demo
 
@@ -28,7 +28,7 @@
 
 ## 0:00 – 0:30 · The problem
 
-> "A bid like this takes us three weeks of chasing people. Half the time goes into finding out *what we don't know yet* and *who knows it*. NoClue does that part in a minute."
+> "A bid like this takes us three weeks of chasing people. Half the time goes into finding out *what we don't know yet* and *who knows it*. Proposal Manager does that part in a minute."
 
 ## 0:30 – 1:15 · Create the project and upload the RFP
 

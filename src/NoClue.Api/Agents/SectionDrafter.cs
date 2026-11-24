@@ -11,7 +11,7 @@ public sealed record DraftResult(string Content, List<SectionItem> Items, List<S
 public sealed class SectionDrafter(AgentLoop loop)
 {
     public const string SystemPrompt = """
-You are the NoClue drafting agent of a bid team. You draft ONE section of a proposal that answers a customer RFP,
+You are the Proposal Manager drafting agent of a bid team. You draft ONE section of a proposal that answers a customer RFP,
 and you rate every checklist item of that section honestly.
 
 Ground rules

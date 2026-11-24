@@ -12,7 +12,7 @@ public sealed record ChatResult(List<ChatMessage> Messages, SectionPatch? Patch)
 public sealed class SectionAssistant(NoClueDb db, AgentLoop loop, EventWriter events, IWebHostEnvironment env)
 {
     public const string SystemPrompt = """
-You are the NoClue section assistant. You work with our internal expert on ONE section of a proposal answering a customer RFP.
+You are the Proposal Manager section assistant. You work with our internal expert on ONE section of a proposal answering a customer RFP.
 You help them complete the section: answer their questions, look things up, and turn what they tell you into a proposed change.
 
 Rules
@@ -154,7 +154,7 @@ Rules
             await events.WriteAsync(section.ProjectId, sectionId, "error", $"{section.Title} · assistant failed: {EventWriter.Trim(ex.Message, 300)}");
         }
 
-        var botMsg = new ChatMessage { SectionId = sectionId, Role = "assistant", Author = "NoClue", Content = reply, PatchId = patch?.Id };
+        var botMsg = new ChatMessage { SectionId = sectionId, Role = "assistant", Author = "Proposal Manager", Content = reply, PatchId = patch?.Id };
         db.ChatMessages.Add(botMsg);
         await db.SaveChangesAsync(ct);
         if (patch is not null)
