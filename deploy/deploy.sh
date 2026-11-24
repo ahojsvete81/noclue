@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 RG=NoClue
-APP=noclue-bycuo
+APP=proposalmanager-v1-f5pw9
 
 # npm ci deletes node_modules, which fails while a Vite dev server holds native modules; install only when missing
 (cd web && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build)
