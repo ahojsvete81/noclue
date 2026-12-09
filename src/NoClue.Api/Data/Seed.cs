@@ -223,7 +223,7 @@ public static class Seed
             var e = existing.FirstOrDefault(x => x.Key == t.Key);
             if (e is null)
             {
-                e = new OutlineTemplate { Key = t.Key, CreatedBy = "NoClue" };
+                e = new OutlineTemplate { Key = t.Key, CreatedBy = "Proposal Manager" };
                 db.OutlineTemplates.Add(e);
             }
             else if (!e.BuiltIn) continue;   // a saved template with the same key wins

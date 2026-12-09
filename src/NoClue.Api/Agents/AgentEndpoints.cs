@@ -14,7 +14,7 @@ public static class AgentEndpoints
             var sw = Stopwatch.StartNew();
             try
             {
-                var r = await llm.ChatAsync([new LlmMessage("user", "Reply with one short line: NoClue is online.")], [], null, ct);
+                var r = await llm.ChatAsync([new LlmMessage("user", "Reply with one short line: Proposal Manager is online.")], [], null, ct);
                 return Results.Ok(new { ok = true, model = llm.Model, reply = r.Content?.Trim() ?? "", ms = sw.ElapsedMilliseconds });
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

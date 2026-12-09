@@ -7,7 +7,7 @@ Kontaktní osoba: Ing. Lenka Hrubá, vedoucí controllingu, lenka.hruba@pekarny-
 Datum vydání: 13. 11. 2026
 Lhůta pro podání nabídky: **11. 12. 2026, 12:00**
 
-> Tento dokument je fiktivní demonstrační zadání pro aplikaci NoClue. Společnost, osoby a čísla jsou vymyšlené.
+> Tento dokument je fiktivní demonstrační zadání pro aplikaci Proposal Manager. Společnost, osoby a čísla jsou vymyšlené.
 
 ## 1. O nás
 

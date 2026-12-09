@@ -19,10 +19,10 @@ export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 sm:gap-6 px-4 sm:px-6">
-        <NavLink to="/" className="flex items-center gap-4" aria-label="NoClue by Ardelin">
+        <NavLink to="/" className="flex items-center gap-4" aria-label="Proposal Manager by Ardelin">
           <ArdelinLogo variant="inline" className="h-[15px] w-auto" />
-          <span className="hidden border-l border-line pl-4 text-[17px] leading-5 font-semibold tracking-[-0.02em] sm:inline">
-            No<span className="text-amber">Clue</span>
+          <span className="hidden border-l border-line pl-4 whitespace-nowrap text-[17px] leading-5 font-semibold tracking-[-0.02em] sm:inline">
+            Proposal <span className="text-amber">Manager</span>
           </span>
         </NavLink>
 

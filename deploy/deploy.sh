@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Builds the web app + API and deploys them as one zip to the Azure web app (code only, no infra, DB untouched).
 # Usage (Git Bash, logged in with `az login`):  ./deploy/deploy.sh
-# Other environment: RG=NoClue-v2 APP=noclue-v2-vv62y ./deploy/deploy.sh
+# Default target: Proposal Manager, https://proposalmanager-v2-466gx.azurewebsites.net
+# Other environment: RG=<resource group> APP=<web app> ./deploy/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-RG=${RG:-NoClue}
-APP=${APP:-noclue-bycuo}
+RG=${RG:-NoClue-v2}
+APP=${APP:-proposalmanager-v2-466gx}
 
 # npm ci deletes node_modules, which fails while a Vite dev server holds native modules; install only when missing
 (cd web && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build)

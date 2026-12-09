@@ -691,7 +691,7 @@ function playbookTemplate(c: SectionConfig) {
     `key: ${c.key}`,
     `title: ${c.title}`,
     'version: 1',
-    'learnedFrom: "Hand-written in NoClue"',
+    'learnedFrom: "Hand-written in Proposal Manager"',
     'owner:',
     `  roles: [${c.ownerRole}]`,
     '  fallbackRoles: []',

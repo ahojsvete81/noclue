@@ -151,7 +151,7 @@ function CreateProject() {
             <input className={inputCls} value={owner} onChange={(e) => setOwner(e.target.value)} placeholder={persona.name} />
           </Field>
         </div>
-        <Field label="Outline template" hint={chosen ? undefined : 'NoClue recognises the tender type from the RFP and starts from its template.'}>
+        <Field label="Outline template" hint={chosen ? undefined : 'Proposal Manager recognises the tender type from the RFP and starts from its template.'}>
           <select className={inputCls} value={templateKey} onChange={(e) => setTemplateKey(e.target.value)}>
             <option value="">Automatic (tender type from the RFP)</option>
             <optgroup label="Tender types">

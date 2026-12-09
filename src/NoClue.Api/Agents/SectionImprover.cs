@@ -159,7 +159,7 @@ public sealed partial class SectionImprover(IServiceScopeFactory scopes, Section
         if (result.Content is not null)
         {
             var older = await db.SectionPatches.Where(p => p.SectionId == section.Id && p.Status == "proposed" && p.Origin == PatchOrigin.Improve).ToListAsync(ct);
-            foreach (var o in older) { o.Status = "superseded"; o.DecidedBy = "NoClue"; o.DecidedAt = DateTime.UtcNow; }
+            foreach (var o in older) { o.Status = "superseded"; o.DecidedBy = "Proposal Manager"; o.DecidedAt = DateTime.UtcNow; }
             patch = new SectionPatch
             {
                 SectionId = section.Id, BaseVersion = section.Version, Origin = PatchOrigin.Improve,
@@ -486,7 +486,7 @@ public sealed partial class SectionImprover(IServiceScopeFactory scopes, Section
     // ---------- prompt ----------
 
     private const string SystemPrompt = """
-You are the NoClue improver. The client's evaluation committee (the judge) scored ONE part of our bid proposal and listed
+You are the Proposal Manager improver. The client's evaluation committee (the judge) scored ONE part of our bid proposal and listed
 numbered findings. You work through every finding and give it exactly one outcome:
 - "fixed": you fix it in the ONE proposed change (newContent). Use this for style, structure, duplication, length, tone
   and client terminology, and for compliance or missing-fact findings ONLY when the RFP, the knowledge base, the

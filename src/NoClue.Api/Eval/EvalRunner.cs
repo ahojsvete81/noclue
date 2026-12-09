@@ -18,7 +18,7 @@ public sealed class EvalRunner(
     IServiceScopeFactory scopes, EvalOptions options, AnalysisRunner analysis, OutlineService outline, AnswerReviewer reviewer,
     LlmOptions llm, IWebHostEnvironment env, IHostApplicationLifetime life, ILogger<EvalRunner> log)
 {
-    public const string Author = "NoClue eval";
+    public const string Author = "Proposal Manager eval";
     private readonly ConcurrentDictionary<string, EvalRunReport> _active = new();
     private readonly Lock _save = new();
 

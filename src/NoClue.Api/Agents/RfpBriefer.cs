@@ -122,7 +122,7 @@ public sealed class BriefDeadline
 public sealed partial class RfpBriefer(AgentLoop loop)
 {
     private const string SystemPrompt = """
-You are the NoClue RFP analyst. You read a customer's RFP (request for proposal) once, completely, and extract a structured
+You are the Proposal Manager RFP analyst. You read a customer's RFP (request for proposal) once, completely, and extract a structured
 brief that every proposal writer of our bid team will rely on. Precision beats elegance: a missing MUST requirement or a
 wrong weight costs the bid.
 

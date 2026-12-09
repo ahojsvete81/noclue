@@ -318,7 +318,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED))
     return res
   } catch {
-    throw new ApiError(0, 'Cannot reach the NoClue API.')
+    throw new ApiError(0, 'Cannot reach the Proposal Manager API.')
   }
 }
 

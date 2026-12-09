@@ -67,7 +67,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   try {
     res = await fetch(BASE + path, init)
   } catch {
-    throw new ApiError(0, 'Cannot reach the NoClue API. Is the backend running on port 5080?')
+    throw new ApiError(0, 'Cannot reach the Proposal Manager API. Is the backend running on port 5080?')
   }
 
   if (!res.ok) {

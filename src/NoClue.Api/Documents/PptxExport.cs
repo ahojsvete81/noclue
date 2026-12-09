@@ -272,17 +272,17 @@ public static partial class PptxExport
             new A.Accent3Color(new A.RgbColorModelHex { Val = "D97706" }), new A.Accent4Color(new A.RgbColorModelHex { Val = "DC2626" }),
             new A.Accent5Color(new A.RgbColorModelHex { Val = "2563EB" }), new A.Accent6Color(new A.RgbColorModelHex { Val = "6B7280" }),
             new A.Hyperlink(new A.RgbColorModelHex { Val = "2563EB" }), new A.FollowedHyperlinkColor(new A.RgbColorModelHex { Val = "7C3AED" }))
-        { Name = "NoClue" };
+        { Name = "Proposal Manager" };
         var fonts = new A.FontScheme(
             new A.MajorFont(new A.LatinFont { Typeface = "Segoe UI" }, new A.EastAsianFont { Typeface = "" }, new A.ComplexScriptFont { Typeface = "" }),
             new A.MinorFont(new A.LatinFont { Typeface = "Segoe UI" }, new A.EastAsianFont { Typeface = "" }, new A.ComplexScriptFont { Typeface = "" }))
-        { Name = "NoClue" };
+        { Name = "Proposal Manager" };
         var format = new A.FormatScheme(
             new A.FillStyleList(Fill(Accent), Fill(Soft), Fill("FFFFFF")),
             new A.LineStyleList(Line(9525), Line(19050), Line(28575)),
             new A.EffectStyleList(new A.EffectStyle(new A.EffectList()), new A.EffectStyle(new A.EffectList()), new A.EffectStyle(new A.EffectList())),
             new A.BackgroundFillStyleList(Fill("FFFFFF"), Fill(Soft), Fill(Accent)))
-        { Name = "NoClue" };
-        return new A.Theme(new A.ThemeElements(colors, fonts, format), new A.ObjectDefaults(), new A.ExtraColorSchemeList()) { Name = "NoClue" };
+        { Name = "Proposal Manager" };
+        return new A.Theme(new A.ThemeElements(colors, fonts, format), new A.ObjectDefaults(), new A.ExtraColorSchemeList()) { Name = "Proposal Manager" };
     }
 }

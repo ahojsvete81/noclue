@@ -67,7 +67,7 @@ public sealed class RequestedPart
 public sealed class OutlinePlanner(AgentLoop loop)
 {
     private const string SystemPrompt = """
-You are the NoClue bid strategist. You decide the structure (outline) of ONE proposal that answers a customer RFP, so that
+You are the Proposal Manager bid strategist. You decide the structure (outline) of ONE proposal that answers a customer RFP, so that
 it mirrors exactly what this client asks to receive and how they evaluate it. Different clients need different proposals.
 
 Rules

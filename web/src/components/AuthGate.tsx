@@ -88,7 +88,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         <div className="flex flex-col items-center text-center">
           <ArdelinLogo className="w-44" />
           <div className="mt-4 text-[22px] font-semibold tracking-[-0.02em]">
-            No<span className="text-amber">Clue</span>
+            Proposal <span className="text-amber">Manager</span>
           </div>
           <p className="mt-1 text-[13.5px] text-muted">AI and expert proposal workbench</p>
         </div>

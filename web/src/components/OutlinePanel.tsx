@@ -51,7 +51,7 @@ function toRows(v: OutlineView): Row[] {
 }
 
 /**
- * Outline step of a project: NoClue proposes the parts of this proposal from the RFP; the bid manager ticks, reorders,
+ * Outline step of a project: Proposal Manager proposes the parts of this proposal from the RFP; the bid manager ticks, reorders,
  * renames, adds custom parts or gives instructions, then confirms. Only included parts are drafted.
  */
 export function OutlinePanel({
@@ -441,7 +441,7 @@ export function OutlinePanel({
                 {v.template ? (
                   <>
                     <span className="font-medium text-fg">{v.template.title}</span>
-                    <span className="text-muted"> · {v.template.chosenBy === 'agent' ? 'picked by NoClue' : 'chosen by the bid manager'}</span>
+                    <span className="text-muted"> · {v.template.chosenBy === 'agent' ? 'picked by Proposal Manager' : 'chosen by the bid manager'}</span>
                   </>
                 ) : (
                   <span className="text-muted">Generic default{v.plan ? ' (no template fits)' : ''}</span>
