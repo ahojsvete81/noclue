@@ -39,9 +39,22 @@ Ground rules
   "NOT approved for quoting" as customer references.
 - Computed sections (team, commercial) must not invent prices, rates, effort, totals or people. Use rate cards / documents
   from search_knowledge and the matched experts listed in the task; anything you cannot derive from them stays "missing" with a question.
-- Content: markdown for the body of this section only (no top-level title, the app adds it), in the language of the RFP
-  as stated in the task (not the language of people's names). Proposal tone, concise, structured with short headings or bullets. Where information is missing,
-  write a visible placeholder like **[TBD: what is needed]** instead of guessing.
+- Content: markdown for the body of this section only (no top-level title, the app adds it), in the target proposal language
+  as stated in the task (not the language of people's names). Proposal tone, concise, structured with short headings or bullets.
+  - Client-ready prose ONLY: NEVER put internal notes, HTML comments (<!-- ... -->), approval matrices ("Internal – not for
+    submission"), CFO sign-off rules, internal rate-card expiry dates, or meta-commentary about our own knowledge base
+    ("no comparable plan was found in our documents", "available company documents confirm we hold no ISO certificate")
+    into the section content. All internal gaps and approval checks belong in `questions`, never in `content`.
+  - Do not clutter client-facing prose with raw inline bracket citations like `[RFP p. 1–3]` or `(RFP p. 2)`; cite sources
+    in `items[].sources` instead.
+  - Translate EVERY heading, subheading, table header and section cross-reference into the target proposal language (never
+    leave English headings such as "In scope", "Out of scope", "at a glance" or "Legal remarks" inside a Czech or German
+    proposal).
+  - Match the currency and legal framework of the RFP (e.g. CZK / Kč and Czech public procurement rules for a Czech public
+    tender — never hardcode EUR or Swiss governing law when the RFP is in CZK / Czech public law).
+  - Where information is missing, write a visible placeholder like **[TBD: what is needed]** instead of guessing. When a
+    whole block lacks source data (e.g. missing references, missing price inputs, unselected product), write ONE concise,
+    actionable **[TBD: ...]** placeholder instead of filling dozens of empty table cells with repeated **[TBD]** markers.
 - Questions are for our internal expert, in the language of the RFP, short and answerable, one fact or decision each.
   Ask them for missing items (required) and for drafted items where one fact would make them sourced. Do not ask to
   "confirm" sourced items; the expert approves those in the app. At most 5 per section, the most important first.
@@ -153,7 +166,7 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         if (sectionMaterials.Count > 0) tools.Add(SharedTools.ReadMaterials(sectionMaterials));
 
         DraftResult? result = null;
-        var language = DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)));
+        var language = ResolveLanguage(ctx);
         var corpus = FactCorpus(input, expertTexts);
         var brief = RfpBrief.FromJson(ctx.Project.RfpBrief);
         var criteriaWeight = QuestionForms.CriteriaWeight(ctx.Project, s.Id, brief);
@@ -338,13 +351,17 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         foreach (var q in questions) q.Points = QuestionForms.Points(q, items, brief, criteriaWeight);
         var (kept, merged, leftOut) = QuestionForms.Limit(questions, items);
 
-        var content = AgentLoop.Str(args, "content");
+        var content = System.Text.RegularExpressions.Regex.Replace(AgentLoop.Str(args, "content"), @"<!--[\s\S]*?-->", "").Trim();
         if (string.IsNullOrWhiteSpace(content)) check.Errors.Add("content is empty; write at least a skeleton with [TBD] placeholders");
-        return new DraftResult(content.Trim(), items, kept, 0, [])
+        return new DraftResult(content, items, kept, 0, [])
         {
             QuestionNotes = forms.Notes, DroppedSuggestions = forms.Dropped, MergedQuestions = merged.Count, LeftOutQuestions = leftOut,
         };
     }
+
+    /// <summary>Target language for the proposal: the project's explicit choice when set, else detected from the RFP.</summary>
+    public static string ResolveLanguage(KnowledgeContext ctx)
+        => ProposalLanguage.Normalize(ctx.Project.Language) ?? DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)));
 
     /// <summary>Crude but deterministic: Czech / Slovak / German / Polish diacritics, otherwise English.</summary>
     public static string DetectLanguage(string text)
@@ -411,15 +428,17 @@ Checklist items, sources, placeholders and questions work as usual; keep [TBD: .
             sb.AppendLine($"Items \"{Outline.RfpItemPrefix}*\" / \"{Outline.UserItemPrefix}*\" are what THIS client explicitly asks for in this part (from the RFP or the bid manager). " +
                           "Answer each one visibly in the content, in the client's words. Sourced when a source gives exactly what is asked; missing → a question naming the client's request.");
         sb.AppendLine();
-        sb.AppendLine(input.Owner is null ? "Section owner: none found." : $"Section owner: {input.Owner.Name} (expert:{input.Owner.Id}), {input.Owner.RoleTitle}.");
-        if (input.Backups.Count > 0) sb.AppendLine("Backups: " + string.Join(", ", input.Backups.Select(b => $"{b.Name} (expert:{b.Id})")));
+        sb.AppendLine(input.Owner is null
+            ? "Section owner: none found."
+            : $"Section owner: {input.Owner.Name} (expert:{input.Owner.Id}), {input.Owner.RoleTitle}, location {input.Owner.Location}, languages {string.Join(", ", input.Owner.Languages)}, email {input.Owner.Email}.");
+        if (input.Backups.Count > 0) sb.AppendLine("Backups: " + string.Join(", ", input.Backups.Select(b => $"{b.Name} (expert:{b.Id}, {b.RoleTitle}, {b.Location})")));
 
         if (cfg.FillMode == FillMode.Computed || cfg.Key is "team" or "cover-letter")
         {
             sb.AppendLine();
-            sb.AppendLine("Experts matched to the proposal sections by the engine (deterministic, may be used as named people):");
+            sb.AppendLine("Experts matched to the proposal sections by the engine (deterministic, may be used as named people with their verified location, languages and email):");
             foreach (var (sec, o) in input.AllOwners)
-                sb.AppendLine(o is null ? $"- {sec}: no expert" : $"- {sec}: {o.Name} (expert:{o.Id}), {o.RoleTitle}, allocation {o.AllocationPct} %{(o.AvailableFrom is { } af ? $", available from {af:yyyy-MM-dd}" : "")}");
+                sb.AppendLine(o is null ? $"- {sec}: no expert" : $"- {sec}: {o.Name} (expert:{o.Id}), {o.RoleTitle}, location {o.Location}, languages {string.Join(", ", o.Languages)}, email {o.Email}, allocation {o.AllocationPct} %{(o.AvailableFrom is { } af ? $", available from {af:yyyy-MM-dd}" : "")}");
         }
 
         if (input.Dependencies.Count > 0)
@@ -498,8 +517,11 @@ Checklist items, sources, placeholders and questions work as usual; keep [TBD: .
         }
 
         sb.AppendLine();
-        var lang = DetectLanguage(string.Join("\n", input.Ctx.RfpFiles.Select(f => f.Text)));
-        sb.AppendLine($"LANGUAGE: the RFP is written in {lang}. Write the content, notes and questions in {lang}.");
+        var rfpLang = DetectLanguage(string.Join("\n", input.Ctx.RfpFiles.Select(f => f.Text)));
+        if (string.Equals(language, rfpLang, StringComparison.OrdinalIgnoreCase))
+            sb.AppendLine($"LANGUAGE: write the proposal content, notes and questions in {language}.");
+        else
+            sb.AppendLine($"LANGUAGE: the RFP is written in {rfpLang}, but this proposal MUST be written in {language}. Write the section content, checklist notes and questions in {language}. Keep requirement IDs exact and copy verbatim RFP quotes in their original language inside sources[].quote.");
         if (input.Ctx.RfpFiles.Count == 0) sb.AppendLine("No RFP file was uploaded. Everything that depends on the RFP is missing.");
         var budget = 40000;
         foreach (var f in input.Ctx.RfpFiles)

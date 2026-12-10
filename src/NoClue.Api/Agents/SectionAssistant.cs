@@ -90,7 +90,7 @@ Rules
             .Select(q => q.Answer!));
         var chatStatements = history.Where(m => m.Role == "user").Select(m => m.Content).Append(userMsg.Content).ToList();
         var figureDates = FigureSources.KnownDates(ctx);
-        var rfpLanguage = SectionDrafter.DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)));
+        var rfpLanguage = SectionDrafter.ResolveLanguage(ctx);
 
         SectionPatch? patch = null;
         var patchAttempts = 0;

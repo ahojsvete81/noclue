@@ -30,8 +30,14 @@ company package decides who is invited to the workshop. Precision beats marketin
 
 ## Output structure
 
+Translate ALL headings into the proposal language (never leave English headings like "at a glance" in a Czech or
+German proposal). Use confirmed company facts from the KB (such as founding year 1992, 250+ employees, locations,
+400+ projects, Microsoft competencies) where relevant instead of marking them `[TBD]`. NEVER write internal self-audit
+disclaimers (such as "our internal documents confirm we hold no ISO/SOC certificate") in client-facing prose — state
+confirmed credentials positively and mark missing required attachments with a concise **[TBD: ...]** plus a question.
+
 ```markdown
-### <Company> at a glance
+### <Company> overview
 Three to five sentences: who we are, group structure, what we do that matters for this client.
 
 ### Key figures

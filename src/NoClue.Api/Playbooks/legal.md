@@ -38,25 +38,37 @@ negotiation playbook goes out without legal sign-off.
 
 ## Output structure
 
+Translate all headings into the proposal language.
+
 ```markdown
 ### Summary
-One paragraph: Ardelin accepts the client's terms with the deviations below; overall stance in one sentence.
+One paragraph: Ardelin accepts the client's terms (with the limited deviations below, if applicable); overall stance in one sentence.
 
 ### Deviations from the contract terms
 | # | Client clause | Client requirement (short quote) | Ardelin position (proposed wording) | Rationale |
 |---|---|---|---|---|
-One row per deviation, in the client's clause order: liability, IP, payment, penalties and SLA credits, data
+One row per real deviation, in the client's clause order: liability, IP, payment, penalties and SLA credits, data
 protection, governing law and venue, and any other deviating clause (warranty, acceptance, termination, insurance).
+If the client's draft contract is not included in the uploaded RFP, do not invent a full table of speculative
+deviations — write ONE concise placeholder block stating which contract annexes are missing and what must be reviewed.
 
 ### Clauses accepted without deviation
-Bullet list of client clause numbers.
-
-### Internal approval notes – not for submission
-| Topic | Playbook column (standard / fallback / never) | Position offered | Approval needed | Status |
-|---|---|---|---|---|
+Bullet list of client clause numbers (omit if the draft contract was not provided).
 ```
 
+NEVER include an "Internal approval notes – not for submission" table, playbook columns, fallback limits, or CFO/Legal
+sign-off notes inside the section body — put approval questions in `questions` instead.
+
 Length: one to two pages. Proposed wording must be ready to paste into the contract.
+
+## Public procurement (ZZVZ / binding public tenders)
+
+In public tenders (such as Czech ZZVZ tenders) where the client's draft contract is binding and variant offers are
+prohibited:
+- NEVER propose foreign governing law (e.g. Swiss law) or unilateral deviations that would cause disqualification.
+- State compliance with the binding public-tender contract framework and raise any unacceptable or missing contract
+  terms (missing SLA/DPA annexes, uncapped penalties, liability) as internal bid decisions in `questions` and
+  clarification questions for the contracting authority — not as unilateral contract edits in the proposal body.
 
 ## Where to look
 

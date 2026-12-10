@@ -25,9 +25,9 @@ public sealed class RfpBrief
     public List<string> Ambiguities { get; set; } = [];
     /// <summary>Number of RFP files the brief was built from (a deleted or added file makes it stale).</summary>
     public int FileCount { get; set; }
-    /// <summary>Shape version; a brief of an older version is rebuilt (2: issues separated from requirements).</summary>
+    /// <summary>Shape version; a brief of an older version is rebuilt (3: requirements extracted also for prose RFPs without explicit IDs).</summary>
     public int Version { get; set; }
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -130,8 +130,11 @@ Rules
 - Only what the RFP says. Never add requirements, numbers or dates that are not in it.
 - requirements: EVERY requirement that has an ID in the RFP or its annexes (functional, non-functional, security, service,
   ...), with the ID exactly as written, priority (MUST / SHOULD / COULD as the RFP states it, "unknown" if not stated),
-  a short category and a short paraphrase (at most ~25 words). Requirements without IDs that are clearly mandatory go in
-  constraints instead.
+  a short category and a short paraphrase (at most ~25 words).
+  When the RFP has NO explicit requirement IDs (prose or bullet-point tenders, common in Czech/EU public tenders), extract
+  the concrete functional, technical, integration, security, delivery and SLA requirements from the text and assign
+  sequential IDs REQ-01, REQ-02, ... (up to 25 concise requirements, MUST for mandatory / "musí", SHOULD for preferred,
+  COULD for optional / "nemandatorně").
 - issues: entries of the client's lists of current problems, issues, risks, pain points or open points (IDs like ISS-01,
   RISK-03, P-02, sheets or chapters such as "Current issues", "Known risks", "Probleme heute"). They describe the
   client's situation, not what the bidder must deliver: put them in issues (kind issue / risk / other, short paraphrase),
@@ -270,11 +273,12 @@ Work plan: the RFP text is below; if it is truncated, use read_rfp to read the r
 
         var sb = new StringBuilder();
         sb.AppendLine($"Project: {ctx.Project.Name} for customer {ctx.Project.Customer}.");
-        sb.AppendLine($"Language of the RFP: {SectionDrafter.DetectLanguage(rfpText)}.");
+        sb.AppendLine($"Language for the brief and proposal: {SectionDrafter.ResolveLanguage(ctx)}.");
         var scannedReqs = scanned.Where(x => !x.IsIssue).Select(x => x.Id).ToList();
         var scannedIssues = scanned.Where(x => x.IsIssue).Select(x => x.Id).ToList();
         if (scannedReqs.Count > 0) sb.AppendLine($"The engine found {scannedReqs.Count} requirement IDs in the RFP: {string.Join(", ", scannedReqs)}. Every one must be in requirements" +
                                                  (scanned.Any(x => x.Kind == "unclear") ? " (unless it is clearly an entry of an issue / risk list; then it goes in issues)." : "."));
+        else sb.AppendLine("The RFP has no explicit requirement IDs (like FR-01). Extract the concrete functional, technical, integration, security, delivery and SLA requirements from the RFP text and assign sequential IDs REQ-01, REQ-02, ... (up to 25).");
         if (scannedIssues.Count > 0) sb.AppendLine($"The engine found {scannedIssues.Count} IDs of the client's issue / risk lists: {string.Join(", ", scannedIssues)}. Every one must be in issues, not in requirements.");
         var budget = 60000;
         foreach (var f in ctx.RfpFiles)
@@ -311,12 +315,14 @@ Work plan: the RFP text is below; if it is truncated, use read_rfp to read the r
             Ambiguities = Strs(a, "ambiguities"),
         };
 
+        var allowSyntheticReqIds = scanned.All(x => x.IsIssue);
         if (a.TryGetProperty("requirements", out var reqs) && reqs.ValueKind == JsonValueKind.Array)
             foreach (var r in reqs.EnumerateArray())
             {
                 var id = AgentLoop.Str(r, "id").Trim();
                 if (id.Length == 0) continue;
-                if (!rfpText.Contains(id, StringComparison.Ordinal)) { errors.Add($"requirement ID '{id}' does not appear in the RFP; use IDs exactly as written"); continue; }
+                var syntheticOk = allowSyntheticReqIds && Regex.IsMatch(id, @"^REQ-\d{2,3}$");
+                if (!syntheticOk && !rfpText.Contains(id, StringComparison.Ordinal)) { errors.Add($"requirement ID '{id}' does not appear in the RFP; use IDs exactly as written"); continue; }
                 if (b.Requirements.Any(x => x.Id == id)) { errors.Add($"requirement '{id}' listed twice"); continue; }
                 var prio = AgentLoop.Str(r, "priority").Trim();
                 b.Requirements.Add(new BriefRequirement

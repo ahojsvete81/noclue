@@ -119,6 +119,7 @@ export const api = {
   // Projects
   projects: () => get<Project[]>('/projects'),
   createProject: (p: NewProject) => post<Project>('/projects', p),
+  setProjectLanguage: (id: number, language: string | null) => put<Project>(`/projects/${id}/language`, { language }),
   project: (id: number) => get<ProjectDetail>(`/projects/${id}`),
   deleteProject: (id: number) => del(`/projects/${id}`),
   uploadRfp: (id: number, file: File, uploadedBy: string) => upload(`/projects/${id}/files`, file, uploadedBy),
@@ -130,7 +131,8 @@ export const api = {
 
   // Sections
   section: (id: number) => get<SectionDetail>(`/sections/${id}`),
-  saveContent: (id: number, content: string, author: string) => put<Section>(`/sections/${id}/content`, { content, author }),
+  saveContent: (id: number, content: string, author: string, enforceOwner?: boolean) =>
+    put<Section>(`/sections/${id}/content`, enforceOwner ? { content, author, enforceOwner: true } : { content, author }),
   uploadMaterial: (id: number, file: File, uploadedBy: string) => upload(`/sections/${id}/files`, file, uploadedBy),
   approveItem: (id: number, key: string, author: string) =>
     post<Section>(`/sections/${id}/items/${encodeURIComponent(key)}/approve`, { author }),

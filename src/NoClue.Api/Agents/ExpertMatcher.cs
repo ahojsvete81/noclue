@@ -22,7 +22,7 @@ public sealed class RoutingContext
         {
             Experts = ctx.Experts, KbProjects = ctx.KbProjects,
             RfpText = KnowledgeSearch.NormWs(KnowledgeSearch.Fold(rfp)),
-            RfpLanguage = SectionDrafter.DetectLanguage(rfp),
+            RfpLanguage = SectionDrafter.ResolveLanguage(ctx),
             DueDate = DueDateFor(ctx.Project),
         };
     }

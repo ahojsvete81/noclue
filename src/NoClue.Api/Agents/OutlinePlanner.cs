@@ -177,8 +177,7 @@ Then call submit_outline once.
         var sb = new StringBuilder();
         var p = ctx.Project;
         sb.AppendLine($"Project: {p.Name} for customer {p.Customer}" + (p.Deadline is { } d ? $", submission deadline {d:yyyy-MM-dd}." : "."));
-        var rfpText = string.Join("\n", ctx.RfpFiles.Select(f => f.Text));
-        sb.AppendLine($"Language of the RFP: {SectionDrafter.DetectLanguage(rfpText)}.");
+        sb.AppendLine($"Proposal language: {SectionDrafter.ResolveLanguage(ctx)}.");
         sb.AppendLine();
         sb.AppendLine("Section library (type key · title · what it is for · in the generic default · standard checklist):");
         foreach (var c in library)

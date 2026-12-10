@@ -16,9 +16,23 @@ public static class ProjectEndpoints
         api.MapPost("/projects", async (NoClueDb db, CreateProjectRequest req) =>
         {
             if (string.IsNullOrWhiteSpace(req.Name)) return Results.BadRequest(new { message = "Name is required." });
+            if (!ProposalLanguage.IsValidOrEmpty(req.Language))
+                return Results.BadRequest(new { message = $"Unsupported proposal language '{req.Language}'. Use English, German, Czech, or empty for auto." });
             if (!string.IsNullOrWhiteSpace(req.TemplateKey) && !await db.OutlineTemplates.AnyAsync(t => t.Key == req.TemplateKey.Trim()))
                 return Results.BadRequest(new { message = $"Unknown outline template '{req.TemplateKey}'." });
             var project = await CreateProjectAsync(db, req);
+            return Results.Ok(project);
+        });
+
+        api.MapPut("/projects/{id:int}/language", async (NoClueDb db, int id, LanguageRequest req) =>
+        {
+            if (!ProposalLanguage.IsValidOrEmpty(req.Language))
+                return Results.BadRequest(new { message = $"Unsupported proposal language '{req.Language}'. Use English, German, Czech, or empty for auto." });
+            var project = await db.Projects.FindAsync(id);
+            if (project is null) return Results.NotFound();
+            project.Language = ProposalLanguage.Normalize(req.Language);
+            db.Log(id, null, $"Proposal language set to {project.Language ?? "auto (from RFP)"}");
+            await db.SaveChangesAsync();
             return Results.Ok(project);
         });
 
@@ -123,6 +137,7 @@ public static class ProjectEndpoints
             Customer = req.Customer?.Trim() ?? "",
             Deadline = req.Deadline,
             OwnerName = req.OwnerName?.Trim() ?? "",
+            Language = ProposalLanguage.Normalize(req.Language),
         };
         var template = string.IsNullOrWhiteSpace(req.TemplateKey) ? null
             : await db.OutlineTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Key == req.TemplateKey.Trim());

@@ -32,6 +32,12 @@ needs an explicit relevance statement that maps it to the RFP's requirements.
 
 ## Output structure
 
+Translate all headings into the proposal language. Only render the full reference template below for references that
+actually exist and are approved for quoting in the KB or uploaded materials. For missing required reference slots
+(when no approved comparable reference exists in the KB), do NOT generate empty 15-cell tables full of `**[TBD]**`:
+write ONE concise placeholder bullet or paragraph per missing slot stating exactly what the RFP requires (scope,
+minimum value, time window, contact details) and ask the expert to upload or select it.
+
 ```markdown
 ### Reference 1 – <Client>: <project> (<years>)
 | Client | Industry | Period | Ardelin entity | Contract value | Reference contact |
@@ -45,15 +51,18 @@ needs an explicit relevance statement that maps it to the RFP's requirements.
 ### Reference 3 – ...
 
 ### Relevance overview
+(Include only when at least one approved reference is present.)
 | RFP requirement / criterion | Ref 1 | Ref 2 | Ref 3 |
 |---|---|---|---|
 
 ### Certifications
 | Certificate | Number | Entities covered | Scope | Valid until | Copy attached |
 |---|---|---|---|---|---|
+(If no certificate is on record yet, write one concise **[TBD: ...]** line naming the required certificates / partner
+letters instead of a multi-row empty table.)
 ```
 
-Length: about half a page per reference plus the two tables. Order references by relevance, not by date.
+Length: about half a page per approved reference plus the summary tables. Order references by relevance, not by date.
 
 ## Where to look
 

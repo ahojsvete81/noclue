@@ -33,6 +33,9 @@ guess: rates come from the rate card, effort from an approved estimate, and the 
 
 ## Output structure
 
+Translate all headings into the proposal language and ALWAYS use the currency of the RFP (e.g. CZK / Kč for Czech
+tenders, EUR for Eurozone tenders, CHF for Swiss tenders — never hardcode EUR when the RFP uses another currency).
+
 ```markdown
 ### Pricing model
 Two or three sentences: e.g. fixed price for implementation invoiced per milestone, fixed monthly fee for support,
@@ -44,32 +47,34 @@ day rates for change requests – in the structure of the RFP's price sheet.
 (identical to the Delivery resource plan)
 
 ### Implementation price by milestone
-| Milestone | Share | Price (EUR, excl. VAT) | Invoice trigger |
+| Milestone | Share | Price (<RFP currency>, excl. VAT) | Invoice trigger |
 |---|---|---|---|
 | **Implementation total** | 100 % | | |
 
 ### Support fee
-| Service | Monthly fee (EUR) | Months | Total (EUR) |
+| Service | Monthly fee (<RFP currency>) | Months | Total (<RFP currency>) |
 |---|---|---|---|
 
 ### Total price
-| Component | EUR excl. VAT |
+| Component | <RFP currency> excl. VAT |
 |---|---|
 | Implementation | |
 | Support (<n> months) | |
 | **Total** | |
 
 ### Day rates for change requests
-| Role | Day rate (EUR) |
+| Role | Day rate (<RFP currency>) |
 
 ### Payment terms
 ### Offer validity
 ### Commercial assumptions
-Cloud consumption, travel, indexation after the rate card period, VAT.
+Cloud consumption, travel, VAT.
 ```
 
-Keep the **price build-up** (effort × rate per role, volume discount, risk premium, margin check, approvals) in an
-internal block marked "Internal – not for submission". Never put margin or risk premium in client-facing text.
+NEVER include an "Internal – not for submission" block, HTML comments (`<!-- ... -->`), margin, risk premium, CFO
+sign-off thresholds, or internal rate-card expiry dates inside the section content — put all internal pricing and
+approval checks into `questions`. When effort or rates are missing, keep placeholder blocks compact instead of filling
+every table cell with repeated `**[TBD]**` markers.
 
 ## Where to look
 

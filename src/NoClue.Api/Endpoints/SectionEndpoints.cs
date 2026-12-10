@@ -29,6 +29,14 @@ public static class SectionEndpoints
         {
             var s = await db.Sections.FindAsync(id);
             if (s is null) return Results.NotFound();
+            if (req.EnforceOwner == true)
+            {
+                if (s.OwnerExpertId is not int oid)
+                    return Results.Json(new { message = "Assign an expert to this section before editing." }, statusCode: StatusCodes.Status403Forbidden);
+                var owner = await db.Experts.AsNoTracking().FirstOrDefaultAsync(e => e.Id == oid);
+                if (owner is null || !string.Equals(owner.Name, req.Author?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return Results.Json(new { message = $"Only the assigned expert ({owner?.Name ?? "unknown"}) can edit this section." }, statusCode: StatusCodes.Status403Forbidden);
+            }
             s.Content = req.Content ?? "";
             s.Version++;
             s.UpdatedAt = DateTime.UtcNow;

@@ -101,6 +101,8 @@ export interface Project {
   tenderType?: string | null
   /** Outline template the bid manager chose; null = the outline agent picks one for the tender type. */
   templateKey?: string | null
+  /** Explicit proposal output language (English | German | Czech); null = auto-detect from RFP. */
+  language?: string | null
 }
 
 export interface SourceRef {
@@ -290,6 +292,8 @@ export interface NewProject {
   ownerName: string
   /** Start from this outline template instead of the generic default. */
   templateKey?: string | null
+  /** Proposal output language (English | German | Czech); null = auto-detect from RFP. */
+  language?: string | null
 }
 
 export interface LlmPing {

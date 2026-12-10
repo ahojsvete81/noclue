@@ -256,7 +256,7 @@ public sealed partial class SectionImprover(IServiceScopeFactory scopes, Section
         var outline = await db.Sections.AsNoTracking().Where(x => x.ProjectId == s.ProjectId && x.Included).ToListAsync(ct);
         var holder = AnalysisRunner.OwnsComplianceMatrix(s, outline);
         var materials = ctx.Materials.Where(m => m.SectionId == s.Id).ToList();
-        var language = SectionDrafter.DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)));
+        var language = SectionDrafter.ResolveLanguage(ctx);
 
         // sources: what the experts stated in usable answers (a bare "yes" to a confirm question states the suggestion)
         var usable = s.Questions.Where(q => q.Status == "answered" && q.Answer is not null

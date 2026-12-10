@@ -16,8 +16,10 @@ public record TaskView(TaskItem Task, string ProjectName, string SectionTitle, s
 
 // Request bodies
 /// <param name="TemplateKey">Outline template to start from (GET /outline-templates); null = generic default, the outline agent then picks the template for the tender type.</param>
-public record CreateProjectRequest(string? Name, string? Customer, DateOnly? Deadline, string? OwnerName, string? TemplateKey = null);
-public record ContentRequest(string? Content, string? Author);
+/// <param name="Language">Proposal output language (English | German | Czech); null = auto-detect from RFP.</param>
+public record CreateProjectRequest(string? Name, string? Customer, DateOnly? Deadline, string? OwnerName, string? TemplateKey = null, string? Language = null);
+public record LanguageRequest(string? Language);
+public record ContentRequest(string? Content, string? Author, bool? EnforceOwner = null);
 public record AuthorRequest(string? Author);
 public record AnswerRequest(string? Answer, string? Author);
 public record AssignRequest(int? ExpertId);

@@ -70,6 +70,8 @@ public static class Seed
             ALTER TABLE dbo.Projects ADD TenderType nvarchar(max) NULL;
         IF COL_LENGTH('dbo.Projects', 'TemplateKey') IS NULL
             ALTER TABLE dbo.Projects ADD TemplateKey nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.Projects', 'Language') IS NULL
+            ALTER TABLE dbo.Projects ADD Language nvarchar(max) NULL;
         IF OBJECT_ID(N'dbo.OutlineTemplates', N'U') IS NULL
             CREATE TABLE dbo.OutlineTemplates (
                 [Key] nvarchar(450) NOT NULL CONSTRAINT PK_OutlineTemplates PRIMARY KEY,

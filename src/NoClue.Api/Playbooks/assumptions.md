@@ -38,6 +38,9 @@ assumptions turn a compliant bid into a qualified one. Every line must be precis
 
 ## Output structure
 
+Translate ALL headings into the proposal language (never leave English headings like "In scope", "Out of scope",
+"Client obligations", or "Assumptions" in a Czech or German proposal).
+
 ```markdown
 ### In scope
 Bullets grouped by area (portal, integration, hosting, migration, support …), each with the RFP reference and the

@@ -31,7 +31,7 @@
     "team": "Sales & Bids",
     "location": "Zurich area",
     "email": "stephane.pique@ardelin.io",
-    "languages": ["French", "German", "English"],
+    "languages": ["French", "German", "English", "Czech"],
     "skills": [
       { "skill": "bid.management", "level": 3 },
       { "skill": "commercial.pricing", "level": 3 },

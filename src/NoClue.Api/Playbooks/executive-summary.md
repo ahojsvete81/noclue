@@ -33,6 +33,11 @@ the proposal. The summary is written after *Understanding*, *Solution*, *Deliver
 
 ## Output structure
 
+Translate all headings into the proposal language and use the RFP's currency (never hardcode EUR for a CZK tender).
+In the "Why Ardelin" table, map themes to evaluation criteria ONLY when the RFP defines multiple/qualitative criteria;
+when the RFP evaluates purely on price (100 % price), replace the last column with "Client objective / value" so you
+never repeat "Total price" on every row.
+
 ```markdown
 ### <Headline: the client's outcome in one line, e.g. "Live before your peak season, with ...">
 
@@ -41,17 +46,18 @@ the proposal. The summary is written after *Understanding*, *Solution*, *Deliver
 **Our answer.** Two sentences: what we deliver and by when.
 
 ### Why Ardelin
-| Win theme | What it means for <client> | Proof | Evaluation criterion (weight) |
+| Win theme | What it means for <client> | Proof | Evaluation criterion / Client objective |
 |---|---|---|---|
 | ... | ... | reference / figure / section | ... |
 
 ### Key figures
-| Total price (EUR, excl. VAT) | Duration and go-live | Team size |
+| Total price (<RFP currency>, excl. VAT) | Duration and go-live | Team size |
 |---|---|---|
 | <from Commercial> | <from Delivery> | <from Delivery resource plan> |
 
 ### Why us
-Two or three approved references, one sentence each with a measurable result.
+Two or three approved references, one sentence each with a measurable result (or one concise **[TBD: ...]** line when
+no approved comparable reference is in the KB yet).
 ```
 
 Length: one page, at most 1.5. No new content that is not in another section.

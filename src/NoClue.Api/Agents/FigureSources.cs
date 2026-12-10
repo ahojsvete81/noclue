@@ -19,6 +19,8 @@ public static class FigureSources
         texts.AddRange(ctx.Documents.Select(d => d.Title + "\n" + d.Content));
         texts.AddRange(ctx.KbProjects.Select(p => $"{p.Name} {p.Customer} {p.Year}\n{p.Summary}\n{p.Outcome}"));
         texts.AddRange(ctx.Experts.Select(e => $"{e.Name} {e.AllocationPct} % {100 - e.AllocationPct} %\n{e.Bio}"));
+        if (RfpBrief.FromJson(ctx.Project.RfpBrief) is { Requirements.Count: > 0 } brief)
+            texts.Add(string.Join(" ", brief.Requirements.Select(r => r.Id)));
         return texts;
     }
 

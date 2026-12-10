@@ -71,24 +71,37 @@ public sealed class SectionJudge(AgentLoop loop)
 {
     public static readonly string[] FindingKinds = ["style", "missing-fact", "decision", "compliance"];
 
+    /// <summary>Qualitative criterion added automatically when an RFP evaluates purely on price, so non-commercial sections are still scored.</summary>
+    public static readonly JudgeCriterion QualityCriterion = new(
+        "Q1",
+        "Overall section quality: client-specific fit, completeness, concreteness, client-ready tone and credibility",
+        null);
+
+    public static bool IsPriceOnly(IReadOnlyList<JudgeCriterion> criteria)
+        => criteria.Count == 1 && System.Text.RegularExpressions.Regex.IsMatch(criteria[0].Criterion, @"\b(price|cost|cena|ceny|cenou|preis|kosten|commercial|tarif)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     private const string SystemPrompt = """
 You are a strict member of the client's evaluation committee. You score ONE part of a bid proposal against the client's
 evaluation criteria, exactly as the committee would score it as submitted now.
 
 For every criterion:
 - applicable: true when the committee would look at this part to score the criterion: the criteria the outline hint
-  names, plus any other criterion this part substantially answers. A passing mention (a cover letter or summary naming the
-  price or the team) is not applicable; such parts are scored on the criteria they really carry.
+  names, plus any other criterion this part substantially answers (a qualitative "Overall section quality" criterion Q1
+  is ALWAYS applicable). A passing mention (a cover letter or summary naming the price or the team) is not applicable
+  for a price-specific criterion; such parts are scored on the criteria they really carry.
 - score 0-5: 0 nothing usable, 1 weak, 2 below expectations, 3 acceptable, 4 good, 5 excellent and fully convincing.
-  Placeholders and open gaps ([TBD …]), hedging, generic claims without evidence, unanswered client requirements and
-  ignored client format rules lower the score. For a price criterion judge completeness, clarity and plausibility of the
-  commercial content, not whether it is cheap.
+  Placeholders and open gaps ([TBD …]), bloated empty [TBD] tables, hedging, generic claims without evidence, unanswered
+  client requirements, ignored client format rules, leaked internal notes ("Internal – not for submission", approval
+  tables, CFO rules, meta-commentary about missing KB files), raw [RFP p. N] bracket clutter in prose, untranslated
+  headings, or wrong currency/governing law for the client's jurisdiction all lower the score. For a price criterion judge
+  completeness, clarity and plausibility of the commercial content, not whether it is cheap.
 - rationale: one sentence. whereWeLosePoints: the concrete gaps (max 4, short).
-findings (max 8): concrete improvements, each with kind
+findings (max 8): ALWAYS report concrete improvements whenever this part has gaps, placeholders, weak generic prose,
+  untranslated headings, leaked internal text, or compliance flaws — even if a price criterion does not apply. Each with kind:
   "missing-fact" (a figure, name, date or proof the client needs is missing),
   "decision" (a position or choice is left open or hedged),
-  "compliance" (a client requirement, mandate or format rule is not met or not answered),
-  "style" (structure, length, tone, client terminology, filler).
+  "compliance" (a client requirement, mandate, jurisdiction/currency or format rule is not met or not answered),
+  "style" (structure, length, tone, client terminology, untranslated headings, leaked internal notes, filler).
   quote: a short verbatim passage of the part the finding refers to, when there is one.
 Write everything in English, whatever the language of the part. Call submit_score once.
 """;

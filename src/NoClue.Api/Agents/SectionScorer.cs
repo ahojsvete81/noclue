@@ -66,6 +66,7 @@ public sealed class SectionScorer(IServiceScopeFactory scopes, EventWriter event
         var brief = RfpBrief.FromJson(project.RfpBrief);
         var criteria = SectionJudge.CriteriaFrom(brief);
         if (criteria.Count == 0) criteria = [GenericCriterion];
+        else if (SectionJudge.IsPriceOnly(criteria)) criteria = [.. criteria, SectionJudge.QualityCriterion];
         var tender = brief?.Format() ?? string.Join("\n", await db.ProjectFiles.AsNoTracking()
             .Where(f => f.ProjectId == s.ProjectId && f.Kind == "rfp").Select(f => f.Text).ToListAsync(ct));
         var covered = SectionJudge.CoveredBy(s, OutlinePlan.FromJson(project.OutlinePlan));

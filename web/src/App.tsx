@@ -9,9 +9,17 @@ import ProjectBoard from './pages/ProjectBoard'
 import Projects from './pages/Projects'
 import SectionWorkspace from './pages/SectionWorkspace'
 import Tasks from './pages/Tasks'
+import { SimpleApp } from './simple/SimpleApp'
 
 export default function App() {
   const loc = useLocation()
+  if (loc.pathname === '/simple' || loc.pathname.startsWith('/simple/')) {
+    return (
+      <Routes>
+        <Route path="/simple/*" element={<SimpleApp />} />
+      </Routes>
+    )
+  }
   return (
     <div className="min-h-screen">
       <Header />

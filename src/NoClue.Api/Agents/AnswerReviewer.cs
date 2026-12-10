@@ -123,7 +123,7 @@ public sealed class AnswerReviewer(IServiceScopeFactory scopes, EventWriter even
         corpus.AddRange(await FigureSources.DependencyContentsAsync(db, s, config, playbook, CancellationToken.None));
         corpus.Add(s.Content);
         corpus.AddRange(s.Questions.Where(q => q.AgentVerdict == AnswerVerdict.Used && q.Answer is not null).Select(q => q.Answer!));
-        var figures = new FigureContext(corpus, FigureSources.KnownDates(ctx), SectionDrafter.DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text))));
+        var figures = new FigureContext(corpus, FigureSources.KnownDates(ctx), SectionDrafter.ResolveLanguage(ctx));
 
         ReviewResult? result = null;
         var profile = new AgentProfile
@@ -460,7 +460,7 @@ Use search_knowledge / read_rfp only if you need to check an answer. Then call s
         sb.AppendLine($"Project: {p.Name} for {p.Customer}" + (p.Deadline is { } d ? $", deadline {d:yyyy-MM-dd}" : ""));
         sb.AppendLine($"Section {s.Number} \"{s.Title}\" (key {s.ConfigKey}, version {s.Version}).");
         if (cfg is not null) sb.AppendLine($"What it must contain: {cfg.Content}");
-        sb.AppendLine($"RFP language: {SectionDrafter.DetectLanguage(string.Join("\n", ctx.RfpFiles.Select(f => f.Text)))}");
+        sb.AppendLine($"Proposal language: {SectionDrafter.ResolveLanguage(ctx)}");
         if (pb is not null) sb.AppendLine("\n" + SectionDrafter.PlaybookBlock(pb));
         if (FigureSources.BriefBlock(p) is { } brief) sb.AppendLine("\n" + brief);
 

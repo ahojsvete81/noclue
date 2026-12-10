@@ -150,6 +150,33 @@ public class Project
     public string? TenderType { get; set; }
     /// <summary>Outline template the bid manager chose (<see cref="OutlineTemplate.Key"/>); null = the outline agent picks one for the tender type.</summary>
     public string? TemplateKey { get; set; }
+    /// <summary>Explicit output language for the proposal (English | German | Czech); null = auto-detect from the RFP.</summary>
+    public string? Language { get; set; }
+}
+
+public static class ProposalLanguage
+{
+    public const string English = "English";
+    public const string German = "German";
+    public const string Czech = "Czech";
+
+    public static readonly string[] Supported = [English, German, Czech];
+
+    public static string? Normalize(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "auto" => null,
+            "en" or "english" => English,
+            "de" or "german" or "deutsch" => German,
+            "cs" or "cz" or "czech" or "čeština" or "cestina" => Czech,
+            _ => null,
+        };
+    }
+
+    public static bool IsValidOrEmpty(string? value)
+        => string.IsNullOrWhiteSpace(value) || value.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase) || Normalize(value) is not null;
 }
 
 public static class TenderType
