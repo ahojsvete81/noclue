@@ -9,6 +9,7 @@ const nav = [
   { to: '/', label: 'Projects', icon: 'grid', end: true },
   { to: '/tasks', label: 'My tasks', icon: 'tasks' },
   { to: '/knowledge', label: 'Knowledge', icon: 'book' },
+  { to: '/simple', label: 'Simple UI', icon: 'sparkle' },
 ]
 
 export function Header() {
