@@ -80,6 +80,7 @@ api.MapProjectEndpoints();    // Endpoints/ProjectEndpoints.cs   (core API track
 api.MapSectionEndpoints();    // Endpoints/SectionEndpoints.cs   (core API track)
 api.MapHistoryEndpoints();    // Endpoints/HistoryEndpoints.cs   (workspace W1: history, visits, changes)
 api.MapKnowledgeEndpoints();  // Endpoints/KnowledgeEndpoints.cs (core API track)
+api.MapKbIngestEndpoints();   // Endpoints/KbIngestEndpoints.cs (upload a document, AI suggests entries, a person approves)
 api.MapPlaybookEndpoints();   // Endpoints/PlaybookEndpoints.cs  (section playbooks, Playbooks/*.md)
 api.MapAgentEndpoints();      // Agents/AgentEndpoints.cs        (agents track)
 api.MapEvalEndpoints();       // Eval/EvalEndpoints.cs           (evaluation loop)

@@ -90,6 +90,56 @@ public static class Seed
             ALTER TABLE dbo.KbDocuments ADD Language nvarchar(max) NULL;
         IF COL_LENGTH('dbo.KbDocuments', 'WhyWon') IS NULL
             ALTER TABLE dbo.KbDocuments ADD WhyWon nvarchar(max) NULL;
+        IF COL_LENGTH('dbo.KbDocuments', 'Area') IS NULL
+            ALTER TABLE dbo.KbDocuments ADD Area nvarchar(max) NULL, Topic nvarchar(max) NULL, Scope nvarchar(max) NULL, AsOf date NULL,
+                SourceId int NULL, Source nvarchar(max) NULL, SourceQuote nvarchar(max) NULL;
+        IF OBJECT_ID(N'dbo.KbSources', N'U') IS NULL
+            CREATE TABLE dbo.KbSources (
+                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_KbSources PRIMARY KEY,
+                FileName nvarchar(max) NOT NULL,
+                ContentType nvarchar(max) NOT NULL,
+                SizeBytes bigint NOT NULL,
+                PageCount int NOT NULL,
+                Text nvarchar(max) NOT NULL,
+                UploadedBy nvarchar(max) NOT NULL,
+                CreatedAt datetime2 NOT NULL,
+                Status nvarchar(max) NOT NULL,
+                Summary nvarchar(max) NOT NULL,
+                Error nvarchar(max) NULL,
+                ReadAt datetime2 NULL);
+        IF OBJECT_ID(N'dbo.KbSuggestions', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.KbSuggestions (
+                Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_KbSuggestions PRIMARY KEY,
+                SourceId int NOT NULL,
+                Kind nvarchar(max) NOT NULL,
+                Area nvarchar(max) NOT NULL,
+                Topic nvarchar(max) NOT NULL,
+                Title nvarchar(max) NOT NULL,
+                Content nvarchar(max) NOT NULL,
+                Scope nvarchar(max) NOT NULL,
+                AsOf date NULL,
+                ValidUntil date NULL,
+                DocType nvarchar(max) NOT NULL,
+                Customer nvarchar(max) NOT NULL,
+                Industry nvarchar(max) NOT NULL,
+                Year int NULL,
+                Technologies nvarchar(max) NOT NULL,
+                Outcome nvarchar(max) NOT NULL,
+                Quote nvarchar(max) NOT NULL,
+                Page int NOT NULL,
+                Warning nvarchar(max) NULL,
+                Match nvarchar(max) NOT NULL,
+                MatchRef nvarchar(max) NULL,
+                MatchNote nvarchar(max) NULL,
+                MatchReplaces bit NOT NULL,
+                Status nvarchar(max) NOT NULL,
+                TargetRef nvarchar(max) NULL,
+                DecidedBy nvarchar(max) NOT NULL,
+                DecidedAt datetime2 NULL,
+                CreatedAt datetime2 NOT NULL);
+            CREATE INDEX IX_KbSuggestions_SourceId ON dbo.KbSuggestions (SourceId);
+        END
         IF OBJECT_ID(N'dbo.SectionReviews', N'U') IS NULL
         BEGIN
             CREATE TABLE dbo.SectionReviews (

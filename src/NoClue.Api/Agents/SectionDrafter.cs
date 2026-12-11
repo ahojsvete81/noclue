@@ -292,6 +292,21 @@ the content and the questions. Be efficient: a handful of targeted tool calls, n
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Approved, unexpired facts (kb_document type "fact") whose tags meet the section's knowledge tags (sections without
+    /// tags, such as the understanding of the client's needs, get none). Facts are short, so they go into the task
+    /// directly instead of waiting for a search.
+    /// </summary>
+    public static List<KbDocument> CompanyFacts(KnowledgeContext ctx, IReadOnlyCollection<string> tags, int max = 30)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return ctx.Documents
+            .Where(d => d.Type == KbDocument.Fact && d.Approved && (d.ValidUntil is null || d.ValidUntil >= today)
+                        && d.Tags.Any(t => tags.Contains(t, StringComparer.OrdinalIgnoreCase)))
+            .OrderBy(d => KbAreas.Find(d.Area)?.Priority ?? 9).ThenBy(d => d.Area).ThenBy(d => d.Topic).ThenByDescending(d => d.AsOf)
+            .Take(max).ToList();
+    }
+
     /// <summary>Past projects comparable to this RFP: same industry and shared technologies.</summary>
     private static List<KbProject> ComparableProjects(KnowledgeContext ctx, int max = 3)
     {
@@ -492,6 +507,20 @@ Checklist items, sources, placeholders and questions work as usual; keep [TBD: .
                     sb.AppendLine();
                 }
             }
+        }
+
+        var companyFacts = CompanyFacts(input.Ctx, BoostTags(cfg, input.Playbook));
+        if (companyFacts.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Approved company facts from the knowledge base (checked against their source document when they were added). " +
+                          "Use them where they answer a checklist item instead of [TBD]; cite as kind \"kb_document\" with its ref and quote the fact. " +
+                          "Mind \"applies to\" (which company or unit) and \"as of\" (the date); do not present a group figure as one subsidiary's:");
+            foreach (var f in companyFacts)
+                sb.AppendLine($"- [kb_document:{f.Id}] {f.Title}: {EventWriter.Trim(f.Content, 400)}" +
+                              (f.Scope is { Length: > 0 } || f.AsOf is not null
+                                  ? $" ({string.Join("; ", new[] { f.Scope is { Length: > 0 } sc ? "applies to " + sc : null, f.AsOf is { } ao ? $"as of {ao:yyyy-MM-dd}" : null }.OfType<string>())})"
+                                  : ""));
         }
 
         if (examples.Count > 0)

@@ -395,7 +395,7 @@ export function MaterialsCard({ d, onChanged }: { d: SectionDetail; onChanged: (
     <Card>
       <CardHeader title="Section materials" icon="upload" sub="Past plans, CVs, price sheets — used by Re-analyze and the assistant" />
       <div className="space-y-2 p-4">
-        <FileDrop compact onFiles={onFiles} busy={busy} label="Drop material for this section" hint="PDF, DOCX, XLSX, CSV, TXT or MD" />
+        <FileDrop compact onFiles={onFiles} busy={busy} label="Drop material for this section" hint="PDF, DOCX, PPTX, XLSX, CSV, TXT or MD" />
         <ErrorBox error={err || del.error} />
         {d.materials.length === 0 ? (
           <div className="px-1 text-[12.5px] text-faint">No materials yet.</div>

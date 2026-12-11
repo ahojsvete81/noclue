@@ -7,7 +7,7 @@ export function FileDrop({
   onFiles,
   busy,
   label = 'Drop the RFP here',
-  hint = 'PDF, DOCX, XLSX, CSV, TXT or MD',
+  hint = 'PDF, DOCX, PPTX, XLSX, CSV, TXT or MD',
   compact,
 }: {
   onFiles: (files: File[]) => void
@@ -60,7 +60,7 @@ export function FileDrop({
         type="file"
         multiple
         className="hidden"
-        accept=".pdf,.docx,.xlsx,.xlsm,.csv,.txt,.md,application/pdf,text/plain,text/markdown,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.csv,.txt,.md,application/pdf,text/plain,text/markdown,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation"
         onChange={(e) => {
           const files = Array.from(e.target.files ?? [])
           if (files.length) onFiles(files)

@@ -78,7 +78,7 @@ public class KbProject
 public class KbDocument
 {
     public int Id { get; set; }
-    public string Type { get; set; } = "";          // reference | terms | certificate | method | company_profile | rate_card | template | winning-section
+    public string Type { get; set; } = "";          // reference | terms | certificate | method | company_profile | rate_card | template | cv | fact | winning-section
     public string Title { get; set; } = "";
     public string Content { get; set; } = "";       // plain text / markdown
     public List<string> Tags { get; set; } = [];
@@ -89,8 +89,17 @@ public class KbDocument
     public string? SectionKey { get; set; }         // section type key, e.g. "executive-summary"
     public string? Language { get; set; }           // en | de | cs | sk | pl
     public string? WhyWon { get; set; }             // short note why it won
+    // set for entries approved from an uploaded source (Data/KbIngest.cs); null for older entries
+    public string? Area { get; set; }               // KbAreas key, e.g. "numbers"
+    public string? Topic { get; set; }              // KbAreas topic key, e.g. "turnover"
+    public string? Scope { get; set; }              // the company the entry is about, e.g. "IPS s.r.o."
+    public DateOnly? AsOf { get; set; }             // the date the statement was true
+    public int? SourceId { get; set; }              // KbSource it was read from
+    public string? Source { get; set; }             // "Annual report 2025.pdf p.4"
+    public string? SourceQuote { get; set; }        // the verbatim excerpt that proves it
 
     public const string WinningSection = "winning-section";
+    public const string Fact = "fact";
 }
 
 /// <summary>One section of the proposal template, configured in the knowledge base.</summary>

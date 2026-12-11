@@ -48,7 +48,7 @@ export interface KbProject {
 
 export interface KbDocument {
   id: number
-  type: string // reference | terms | certificate | method | company_profile | rate_card | template | winning-section
+  type: string // reference | terms | certificate | method | company_profile | rate_card | template | cv | fact | winning-section
   title: string
   content: string
   tags: string[]
@@ -59,6 +59,14 @@ export interface KbDocument {
   sectionKey?: string | null
   language?: string | null
   whyWon?: string | null
+  /** set for entries approved from an uploaded document (simple mode → Knowledge base); see api/knowledge.ts */
+  area?: string | null
+  topic?: string | null
+  scope?: string | null
+  asOf?: DateOnly | null
+  sourceId?: number | null
+  source?: string | null
+  sourceQuote?: string | null
 }
 
 export interface ChecklistItem {

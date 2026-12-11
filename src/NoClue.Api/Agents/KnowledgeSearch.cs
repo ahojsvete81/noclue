@@ -96,8 +96,14 @@ public static class KnowledgeSearch
             var flags = new List<string>();
             if (!d.Approved) flags.Add("NOT APPROVED");
             if (d.ValidUntil is { } v) flags.Add(v < today ? $"EXPIRED {v:yyyy-MM-dd}" : $"valid until {v:yyyy-MM-dd}");
+            // entries approved from an uploaded source say whom they are about, as of when, and where they come from
+            var about = new List<string>();
+            if (!string.IsNullOrEmpty(d.Scope)) about.Add($"applies to {d.Scope}");
+            if (d.AsOf is { } asOf) about.Add($"as of {asOf:yyyy-MM-dd}");
+            if (!string.IsNullOrEmpty(d.Source)) about.Add($"source: {d.Source}");
             hits.Add(new Hit($"kb_document:{d.Id}", "kb_document", s,
-                $"[kb_document:{d.Id}] {d.Type} · {d.Title}{(flags.Count > 0 ? " (" + string.Join(", ", flags) + ")" : "")}\n{BestPassage(terms, d.Content, 900)}"));
+                $"[kb_document:{d.Id}] {d.Type} · {d.Title}{(flags.Count > 0 ? " (" + string.Join(", ", flags) + ")" : "")}\n{BestPassage(terms, d.Content, 900)}"
+                + (about.Count > 0 ? $"\n({string.Join("; ", about)})" : "")));
         }
         foreach (var p in ctx.KbProjects)
         {

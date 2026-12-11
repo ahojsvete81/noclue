@@ -78,6 +78,30 @@ ChatResult    = { messages: ChatMessage[], patch: SectionPatch | null }
 | GET | `/kb/sections` | – | `SectionConfig[]` ordered |
 | PUT | `/kb/sections/{key}` | `SectionConfig` | update |
 
+### Knowledge-base intake
+
+Upload a company document, the reader agent proposes entries, a person approves them. Only approved entries reach the
+knowledge base. Entities: `Data/KbIngest.cs`; reader: `Agents/KbReader.cs`; UI: simple mode → Knowledge base.
+
+| Method | Route | Body | Returns |
+|---|---|---|---|
+| GET | `/kb/sources` | – | `KbSourceView[]` newest first: `{ id, fileName, sizeBytes, pageCount, textLength, uploadedBy, createdAt, status, summary, error, proposed, known, approved, rejected }`. `status`: `reading` · `review` · `done` · `failed` |
+| POST | `/kb/sources` | multipart `file`, `uploadedBy` | `KbSourceView`; the text is extracted (pdf, docx, xlsx, csv, md, txt) and reading starts in the background. 400 for an unsupported file or one without text |
+| POST | `/kb/sources/text` | `{ title, text, uploadedBy }` | `KbSourceView`; pasted text as a source |
+| GET | `/kb/sources/{id}` | – | `{ source, text, suggestions }`; `text` is the extracted document (`[page N]` marks a page start), `suggestions` are `KbSuggestion[]` |
+| POST | `/kb/sources/{id}/read` | – | `KbSourceView`; reads the document again. Suggestions nobody decided are replaced, decided ones stay. 409 while it is being read |
+| DELETE | `/kb/sources/{id}` | – | 204; removes the upload and its suggestions. Entries already approved stay in the knowledge base |
+| POST | `/kb/suggestions/{id}/approve` | `{ author, title?, content?, scope?, asOf?, clearAsOf?, validUntil?, clearValidUntil?, referenceApproved?, area?, topic?, asNew? }` | `KbSuggestion` `approved` with `targetRef`. A fact or text becomes a `KbDocument` (type `fact`, or the suggestion's `docType`), a reference a `KbProject`. When the suggestion matches an existing record (`matchRef`), that record is updated in place, unless `asNew` adds it as a separate record. Optional fields are the reviewer's corrections; `area` / `topic` (facts and texts) file the entry under another checklist area / topic (400 if unknown) |
+| POST | `/kb/suggestions/{id}/reject` | `{ author }` | `KbSuggestion` `rejected` |
+| POST | `/kb/suggestions/{id}/restore` | – | `KbSuggestion` back to `proposed` (rejected ones only) |
+| POST | `/kb/sources/{id}/approve-verified` | `{ author }` | `{ approved }`; approves every open suggestion that has no `warning` and is new to the knowledge base |
+| GET | `/kb/overview` | – | `{ areas, toReview }`; per area of the company checklist (`KbAreas`): `{ key, title, hint, priority, count, target, topics: [{ key, label, covered }], entries }` |
+
+`KbSuggestion`: `kind` (`fact` · `text` · `reference`), `area`, `topic`, `title`, `content`, `scope`, `asOf`, `validUntil`,
+`quote` (verbatim excerpt of the document), `page`, `warning` (null when the engine found the quote and every number in
+the document), `match` (`new` · `same` · `changed`) with `matchRef` and `matchNote`, `status` (`proposed` · `known` ·
+`approved` · `rejected`). A suggestion the knowledge base already holds (`same`) starts as `known`.
+
 ## Agents routes
 
 | Method | Route | Body | Returns / effect |

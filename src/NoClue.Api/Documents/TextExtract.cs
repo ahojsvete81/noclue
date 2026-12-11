@@ -6,7 +6,7 @@ using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace NoClue.Api.Documents;
 
-/// <summary>Extracts plain text from pdf, docx, txt and md. PDF pages are prefixed with "[page N]".</summary>
+/// <summary>Extracts plain text from pdf, docx, pptx, xlsx, csv, txt and md. PDF pages and slides are prefixed with "[page N]".</summary>
 public static class TextExtract
 {
     public record Result(string Text, int PageCount);
@@ -18,10 +18,12 @@ public static class TextExtract
         if (ext == ".pdf" || ct == "application/pdf") return Pdf(bytes);
         if (ext == ".docx" || ct.Contains("wordprocessingml")) return Docx(bytes);
         if (ext is ".xlsx" or ".xlsm" || ct.Contains("spreadsheetml")) return SpreadsheetText.Xlsx(bytes);
+        if (ext == ".pptx" || ct.Contains("presentationml")) return SlidesText.Pptx(bytes);
         if (ext == ".csv" || ct == "text/csv") return SpreadsheetText.Csv(PlainText(bytes), Path.GetFileNameWithoutExtension(fileName));
         if (ext is ".txt" or ".md" or ".markdown" || ct.StartsWith("text/")) return new(Clean(PlainText(bytes)), 0);
         if (ext == ".xls") throw new NotSupportedException("Old .xls files are not supported. Save the workbook as .xlsx.");
-        throw new NotSupportedException($"Unsupported file type '{ext}'. Use pdf, docx, xlsx, csv, txt or md.");
+        if (ext is ".ppt" or ".doc") throw new NotSupportedException($"Old {ext} files are not supported. Save the file in the new format ({ext}x).");
+        throw new NotSupportedException($"Unsupported file type '{ext}'. Use pdf, docx, pptx, xlsx, csv, txt or md.");
     }
 
     private static Result Pdf(byte[] bytes)

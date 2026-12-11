@@ -22,6 +22,7 @@ public static class AgentServices
         services.AddScoped<SectionJudge>();       // client-criteria judge per section (eval loop, section scorecard)
         services.AddSingleton<SectionScorer>();   // stored AI score per section (workspace W5)
         services.AddSingleton<SectionImprover>(); // Improve with AI rounds (workspace W5)
+        services.AddSingleton<KbReader>();        // reads uploaded company documents into knowledge-base suggestions
         return services;
     }
 }

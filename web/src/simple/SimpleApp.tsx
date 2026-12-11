@@ -2,13 +2,30 @@ import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Avatar, Icon } from '../components/ui'
 import { BID_OWNER, usePersona } from '../persona'
+import { useQuery } from '@tanstack/react-query'
+import { kbApi } from '../api/knowledge'
+import { cx } from '../lib'
+import { SimpleKnowledge } from './SimpleKnowledge'
+import { SimpleKnowledgeReview } from './SimpleKnowledgeReview'
 import { SimpleStart } from './SimpleStart'
 import { SimpleWorkspace } from './SimpleWorkspace'
 
 export function SimpleApp() {
   const loc = useLocation()
   const { persona, setPersona, experts } = usePersona()
-  const isDetail = loc.pathname !== '/simple' && loc.pathname !== '/simple/'
+  const path = loc.pathname.replace(/\/+$/, '')
+  const inKnowledge = path === '/simple/knowledge' || path.startsWith('/simple/knowledge/')
+  // a detail page (one proposal, one uploaded document) links back to its list
+  const back = inKnowledge
+    ? path === '/simple/knowledge' ? null : { to: '/simple/knowledge', label: '← Knowledge base' }
+    : path === '/simple' ? null : { to: '/simple', label: '← All proposals' }
+  // how many AI suggestions wait for a person; shown on the Knowledge base tab
+  const overviewQ = useQuery({ queryKey: ['kb-overview'], queryFn: kbApi.overview, staleTime: 30_000 })
+  const toReview = overviewQ.data?.toReview ?? 0
+  const tabs = [
+    { to: '/simple', label: 'Proposals', active: !inKnowledge, badge: 0 },
+    { to: '/simple/knowledge', label: 'Knowledge base', active: inKnowledge, badge: toReview },
+  ]
   const value = persona.expertId ? String(persona.expertId) : 'owner'
 
   return (
@@ -21,9 +38,29 @@ export function SimpleApp() {
               <span>Proposal Studio</span>
               <span className="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-muted">Simple</span>
             </Link>
-            {isDetail && (
-              <Link to="/simple" className="text-[12.5px] text-muted hover:text-fg">
-                ← All proposals
+            <nav className="flex items-center gap-1" aria-label="Simple mode">
+              {tabs.map((t) => (
+                <Link
+                  key={t.to}
+                  to={t.to}
+                  aria-current={t.active ? 'page' : undefined}
+                  className={cx(
+                    'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium transition',
+                    t.active ? 'bg-sunken text-fg' : 'text-muted hover:bg-sunken/60 hover:text-fg',
+                  )}
+                >
+                  {t.label}
+                  {t.badge > 0 && (
+                    <span className="rounded-full bg-amber-soft px-1.5 text-[11px] font-semibold text-amber" title={`${t.badge} suggestions to review`}>
+                      {t.badge}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </nav>
+            {back && (
+              <Link to={back.to} className="hidden text-[12.5px] text-muted hover:text-fg sm:inline">
+                {back.label}
               </Link>
             )}
           </div>
@@ -70,6 +107,8 @@ export function SimpleApp() {
         <ErrorBoundary resetKey={loc.pathname}>
           <Routes>
             <Route index element={<SimpleStart />} />
+            <Route path="knowledge" element={<SimpleKnowledge />} />
+            <Route path="knowledge/:sourceId" element={<SimpleKnowledgeReview />} />
             <Route path=":projectId" element={<SimpleWorkspace />} />
           </Routes>
         </ErrorBoundary>

@@ -7,7 +7,7 @@ import { cx, relTime } from '../lib'
 import { usePersona } from '../persona'
 import { PROPOSAL_LANGUAGES } from './highlights'
 
-const ACCEPTED = '.pdf,.docx,.xlsx,.xlsm,.csv,.txt,.md'
+const ACCEPTED = '.pdf,.docx,.pptx,.xlsx,.xlsm,.csv,.txt,.md'
 
 function defaultNameFromFile(fileName: string): string {
   return fileName
@@ -106,7 +106,7 @@ export function SimpleStart() {
             <Icon name="upload" className="size-5" />
           </div>
           <div className="text-[15px] font-medium text-fg">Drop source documents here or click to browse</div>
-          <div className="mt-1 text-[12.5px] text-muted">Supported formats: PDF, DOCX, XLSX, CSV, MD, TXT</div>
+          <div className="mt-1 text-[12.5px] text-muted">Supported formats: PDF, DOCX, PPTX, XLSX, CSV, MD, TXT</div>
           <input
             ref={fileRef}
             type="file"

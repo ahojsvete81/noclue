@@ -29,7 +29,7 @@ const ROLES = [
   'delivery_lead',
 ]
 const WINNING = 'winning-section'
-const DOC_TYPES = ['reference', 'terms', 'certificate', 'method', 'company_profile', 'rate_card', 'template', WINNING]
+const DOC_TYPES = ['reference', 'terms', 'certificate', 'method', 'company_profile', 'rate_card', 'template', 'cv', 'fact', WINNING]
 const LANGS = ['en', 'de', 'cs', 'sk', 'pl']
 
 function loadTab(): TabKey {
@@ -497,7 +497,8 @@ function DocumentForm({ doc, onClose }: { doc: KbDocument | null; onClose: () =>
         language: winning ? f.language || null : null,
         whyWon: winning ? f.whyWon.trim() || null : null,
       }
-      return doc ? api.updateDocument({ ...body, id: doc.id }) : api.createDocument({ ...body, id: 0 })
+      // ...doc keeps what this form does not edit (where an entry approved from an uploaded document came from)
+      return doc ? api.updateDocument({ ...doc, ...body, id: doc.id }) : api.createDocument({ ...body, id: 0 })
     },
     onSuccess: done,
   })

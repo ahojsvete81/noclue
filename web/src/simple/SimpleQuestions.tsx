@@ -161,7 +161,7 @@ export function SimpleQuestions({
                 ref={fileInputRef}
                 type="file"
                 className="hidden"
-                accept=".pdf,.docx,.xlsx,.xlsm,.csv,.txt,.md"
+                accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.csv,.txt,.md"
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   if (f) uploadMat.mutate(f)
@@ -286,7 +286,7 @@ function QuestionCard({
                 ref={uploadRef}
                 type="file"
                 className="hidden"
-                accept=".pdf,.docx,.xlsx,.xlsm,.csv,.txt,.md"
+                accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.csv,.txt,.md"
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   if (f) uploadAndAnswer.mutate(f)
