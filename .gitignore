@@ -6,6 +6,7 @@ obj/
 node_modules/
 dist/
 appsettings.Local.json
+.secrets/
 storage/
 .publish/
 
